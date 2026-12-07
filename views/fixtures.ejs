@@ -1,0 +1,35 @@
+<%- include('partials/head') %>
+<div class="page-head">
+  <h1>Fixtures</h1>
+  <p class="muted">Win/draw/loss chances and the model's best pick for every game in <a href="/leagues">your <%= myLeagues.length %> leagues</a>.</p>
+</div>
+<div class="toolbar">
+  <div class="seg">
+    <% days.forEach(function (d) { %><a href="/?day=<%= d[0] %><%= valueOnly ? '&value=1' : '' %>" class="<%= day === d[0] ? 'active' : '' %>"><%= d[1] %></a><% }) %>
+    <% if (days.length) { %><a href="/?day=all<%= valueOnly ? '&value=1' : '' %>" class="<%= day === 'all' ? 'active' : '' %>">All</a><% } %>
+  </div>
+  <a class="chip <%= valueOnly ? 'on' : '' %>" href="/?day=<%= day || '' %><%= valueOnly ? '' : '&value=1' %>">💰 Value only</a>
+</div>
+<% if (!groups.length) { %>
+  <p class="empty">No upcoming fixtures in your leagues. The free feed adds weekend games on Friday and midweek games on Tuesday. You can also <a href="/leagues">follow more leagues</a>.</p>
+<% } %>
+<% groups.forEach(function (g) { %>
+  <h2 class="league-head"><%= g.league.flag %> <%= g.league.name %> <small><%= g.league.country %></small></h2>
+  <% g.games.forEach(function (p) { const b = p.best_pick, pr = p.probs; %>
+    <a class="match" href="/match/<%= encodeURIComponent(p.id) %>">
+      <span class="time"><%= p.local_time %><small><%= p.local_day %></small></span>
+      <span class="teams">
+        <span><%= p.home %> <em><%= p.form_home %></em></span>
+        <span><%= p.away %> <em><%= p.form_away %></em></span>
+        <% if ((p.value || []).length) { %><span class="tag value">VALUE</span><% } %>
+        <% if (p.quality_label === 'limited') { %><span class="tag limited">LIMITED DATA</span><% } %>
+      </span>
+      <span class="probs"><%- include('partials/bar', { pr: pr }) %></span>
+      <span class="pick">
+        <% if (b) { %><span class="pill conf-<%= b.confidence %>"><%= b.short %> · <%= pct(b.prob) %></span>
+        <span class="sub">@<%= odds(b) %> · <%= b.confidence %></span><% } else { %><span class="sub">no pick</span><% } %>
+      </span>
+    </a>
+  <% }) %>
+<% }) %>
+<%- include('partials/foot') %>

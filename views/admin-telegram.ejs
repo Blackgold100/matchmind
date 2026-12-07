@@ -1,0 +1,21 @@
+<%- include('partials/head') %>
+<div class="page-head"><h1>Bot setup</h1><p class="muted">Private page. Check each line, then connect.</p></div>
+<div class="card"><table class="tr">
+<tr><td>TELEGRAM_BOT_TOKEN</td><td class="<%= checks.token ? 'won' : 'lost' %>"><%= checks.token ? 'Set' : 'Missing: add it in Vercel → Settings → Environment Variables, then redeploy' %></td></tr>
+<tr><td>Database (Neon)</td><td class="<%= checks.db ? 'won' : 'amber' %>"><%= checks.db ? 'Connected' + (chats !== null ? ' · ' + chats + ' chat(s) using the bot' : '') : 'Not connected: the bot works, but /leagues and the morning digest need it' %></td></tr>
+<tr><td>Predictions loaded</td><td class="<%= checks.data ? 'won' : 'lost' %>"><%= checks.data %> upcoming games<%= checks.updated ? ' · updated ' + checks.updated : '' %></td></tr>
+<tr><td>Webhook address</td><td><%= checks.publicUrl %>/api/telegram</td></tr>
+</table>
+<% if (checks.token) { %><p style="margin-top:14px"><a class="btn" href="/admin/telegram?key=<%= encodeURIComponent(key) %>&connect=1">Connect the bot to this site</a></p><% } %>
+</div>
+<% if (result) { %>
+<div class="card"><h3>Result</h3>
+<% if (result.me && result.me.ok) { %><p class="won">Bot: @<%= result.me.result.username %></p><% } %>
+<% if (result.hook) { %><p class="<%= result.hook.ok ? 'won' : 'lost' %>">Webhook: <%= result.hook.ok ? 'connected' : result.hook.description %></p><% } %>
+<% if (result.cmds) { %><p class="<%= result.cmds.ok ? 'won' : 'lost' %>">Command menu: <%= result.cmds.ok ? 'set' : result.cmds.description %></p><% } %>
+<% if (result.info && result.info.result) { const i = result.info.result; %>
+<p class="muted">Telegram is sending messages to: <%= i.url || '(nowhere yet: press Connect)' %><%= i.pending_update_count ? ' · ' + i.pending_update_count + ' waiting' : '' %></p>
+<% if (i.last_error_message) { %><p class="lost">Last error from Telegram: <%= i.last_error_message %></p><% } %>
+<% } %>
+</div><% } %>
+<%- include('partials/foot') %>

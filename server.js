@@ -1,0 +1,172 @@
+// MatchMind website + Telegram bot webhook. Runs on Vercel as an Express app (like the book site)
+// or anywhere with `npm start`. Predictions come from /data, written by the Python engine.
+process.on('unhandledRejection', (e) => console.error('Unhandled promise rejection:', e));
+const path = require('path');
+const express = require('express');
+const helmet = require('helmet');
+const data = require('./src/data');
+const picks = require('./src/picks');
+const telegram = require('./src/telegram');
+const db = require('./src/db');
+require('./src/views-manifest'); // makes Vercel bundle the templates
+
+const app = express();
+const PROD = process.env.NODE_ENV === 'production' || !!process.env.VERCEL;
+app.set('trust proxy', 1);
+app.set('view engine', 'ejs');
+app.set('views', path.join(__dirname, 'views'));
+app.disable('x-powered-by');
+app.use(helmet({
+  contentSecurityPolicy: {
+    directives: {
+      defaultSrc: ["'self'"], styleSrc: ["'self'", "'unsafe-inline'"], imgSrc: ["'self'", 'data:'],
+      scriptSrc: ["'self'"], formAction: ["'self'"], frameAncestors: ["'none'"], upgradeInsecureRequests: PROD ? [] : null,
+    },
+  },
+}));
+// Vercel's CDN serves public/** directly; this covers local runs.
+app.use('/static', express.static(path.join(__dirname, 'public', 'static'), { maxAge: PROD ? '1d' : 0 }));
+app.use(express.urlencoded({ extended: false, limit: '20kb' }));
+
+// ------------------------------------------------------------------ helpers
+const COOKIE = 'mm_leagues';
+function readCookie(req, name) {
+  const raw = req.headers.cookie || '';
+  const m = raw.split(';').map((s) => s.trim()).find((s) => s.startsWith(name + '='));
+  return m ? decodeURIComponent(m.slice(name.length + 1)) : null;
+}
+function userLeagues(req) {
+  const c = readCookie(req, COOKIE);
+  if (c === null) return picks.defaultLeagues();
+  return picks.validLeagues(c.split(',').filter(Boolean));
+}
+function baseUrl(req) {
+  return (process.env.PUBLIC_URL || `${req.protocol}://${req.get('host')}`).replace(/\/$/, '');
+}
+
+app.use((req, res, next) => {
+  res.locals.path = req.path;
+  res.locals.meta = data.meta();
+  res.locals.pct = (p) => `${Math.round(p * 100)}%`;
+  res.locals.odds = (l) => `${Number(l.odds).toFixed(2)}${l.odds_real ? '' : '*'}`;
+  res.locals.league = picks.leagueInfo;
+  res.locals.botUsername = process.env.TELEGRAM_BOT_USERNAME || '';
+  res.locals.updated = (() => {
+    const u = data.meta().updated_at;
+    if (!u) return '';
+    return new Intl.DateTimeFormat('en-GB', { timeZone: picks.TZ, dateStyle: 'medium', timeStyle: 'short' }).format(new Date(u));
+  })();
+  req.leagues = userLeagues(req);
+  res.locals.myLeagues = req.leagues;
+  next();
+});
+
+// ------------------------------------------------------------------ pages
+app.get('/', (req, res) => {
+  const all = picks.upcoming(req.leagues, 10);
+  const days = [...new Map(all.map((p) => [p.local_date, p.local_day])).entries()];
+  const day = days.find(([d]) => d === req.query.day) ? req.query.day : (picks.today(req.leagues)[0] || {}).local_date;
+  let preds = req.query.day === 'all' ? all : all.filter((p) => p.local_date === day);
+  if (req.query.value === '1') preds = preds.filter((p) => (p.value || []).length);
+  const groups = [];
+  for (const code of req.leagues) {
+    const games = preds.filter((p) => p.league === code);
+    if (games.length) groups.push({ league: picks.leagueInfo(code), games });
+  }
+  res.render('fixtures', { title: 'Fixtures', days, day: req.query.day === 'all' ? 'all' : day, groups, valueOnly: req.query.value === '1', total: preds.length });
+});
+
+app.get('/match/:id', (req, res) => {
+  const p = data.predictions().find((x) => x.id === req.params.id);
+  if (!p) return res.status(404).render('error', { title: 'Not found', message: 'That match is no longer in the upcoming list.' });
+  res.render('match', { title: `${p.home} v ${p.away}`, p });
+});
+
+app.get('/super-acca', (req, res) => {
+  res.render('super', { title: 'Super Acca', acca: picks.superAcca(picks.upcoming(req.leagues, 4)) });
+});
+
+app.get('/safest-acca', (req, res) => {
+  const legs = Math.max(2, Math.min(8, parseInt(req.query.legs, 10) || 5));
+  res.render('safest', { title: 'Safest Acca', acca: picks.safestAcca(picks.upcoming(req.leagues, 3), legs), legs });
+});
+
+app.get('/rollover', (req, res) => {
+  res.render('rollover', { title: 'Rollover', r: picks.rollover(picks.upcoming(req.leagues, 2)) });
+});
+
+app.get('/value', (req, res) => {
+  res.render('value', { title: 'Value', bets: picks.valueBets(picks.upcoming(req.leagues, 4)) });
+});
+
+app.get('/track-record', (req, res) => {
+  res.render('track', { title: 'Track record', track: data.track(), bt: data.backtest() });
+});
+
+app.get('/leagues', (req, res) => {
+  const q = String(req.query.q || '').toLowerCase();
+  const list = data.leagues().leagues.filter((l) => !q || `${l.name} ${l.country}`.toLowerCase().includes(q));
+  res.render('leagues', { title: 'My leagues', list, q: req.query.q || '', saved: req.query.saved === '1' });
+});
+
+app.post('/leagues', (req, res) => {
+  let codes = req.body.league || [];
+  if (!Array.isArray(codes)) codes = [codes];
+  if (req.body.reset) codes = picks.defaultLeagues();
+  const value = picks.validLeagues(codes).join(',');
+  res.setHeader('Set-Cookie', `${COOKIE}=${encodeURIComponent(value)}; Path=/; Max-Age=31536000; SameSite=Lax${PROD ? '; Secure' : ''}`);
+  res.redirect('/leagues?saved=1');
+});
+
+app.get('/bot', (req, res) => res.render('bot', { title: 'Telegram bot' }));
+
+// ------------------------------------------------------------------ JSON (for other tools)
+app.get('/api/predictions', (req, res) => {
+  const leagues = req.query.leagues ? picks.validLeagues(String(req.query.leagues).split(',')) : req.leagues;
+  res.json(picks.upcoming(leagues, 10));
+});
+
+// ------------------------------------------------------------------ Telegram
+app.post('/api/telegram', express.json({ limit: '1mb' }), async (req, res) => {
+  if (!process.env.TELEGRAM_BOT_TOKEN) return res.status(503).send('Bot not configured');
+  if (req.get('X-Telegram-Bot-Api-Secret-Token') !== telegram.webhookSecret()) return res.status(401).send('Bad secret');
+  try { await telegram.handleUpdate(req.body); } catch (e) { console.error('Telegram update failed:', e); }
+  res.send('ok'); // always 200, or Telegram retries the same update
+});
+
+// One-time setup: open /admin/telegram?key=YOUR_ADMIN_KEY after deploying.
+app.get('/admin/telegram', async (req, res) => {
+  const key = process.env.ADMIN_KEY;
+  if (!key || req.query.key !== key) return res.status(401).render('error', { title: 'Not allowed', message: 'Add ADMIN_KEY in your Vercel settings, then open this page with ?key=YOUR_ADMIN_KEY.' });
+  const checks = {
+    token: !!process.env.TELEGRAM_BOT_TOKEN, db: db.HAS_DB, publicUrl: baseUrl(req),
+    data: data.predictions().length, updated: res.locals.updated,
+  };
+  let result = null;
+  if (checks.token && req.query.connect === '1') result = await telegram.setup(baseUrl(req));
+  else if (checks.token) result = { info: await fetch(`https://api.telegram.org/bot${process.env.TELEGRAM_BOT_TOKEN}/getWebhookInfo`).then((r) => r.json()).catch(() => null) };
+  const chats = await db.chatCount().catch(() => null);
+  res.render('admin-telegram', { title: 'Bot setup', checks, result, chats, key });
+});
+
+// Morning digest: Vercel Cron calls this once a day (see vercel.json).
+app.get('/api/cron/digest', async (req, res) => {
+  const secret = process.env.CRON_SECRET;
+  const ok = secret ? req.get('authorization') === `Bearer ${secret}` : /vercel-cron/.test(req.get('user-agent') || '');
+  if (!ok) return res.status(401).send('Unauthorized');
+  if (!process.env.TELEGRAM_BOT_TOKEN) return res.json({ sent: 0, reason: 'no token' });
+  res.json({ sent: await telegram.sendDigest() });
+});
+
+app.use((req, res) => res.status(404).render('error', { title: 'Not found', message: 'That page does not exist.' }));
+app.use((err, req, res, next) => {
+  console.error(err);
+  res.status(500).render('error', { title: 'Error', message: 'Something went wrong. Try again in a moment.' });
+});
+
+module.exports = app;
+
+if (require.main === module) {
+  const PORT = process.env.PORT || 3000;
+  app.listen(PORT, '0.0.0.0', () => console.log(`MatchMind running on http://localhost:${PORT}`));
+}

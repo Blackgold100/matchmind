@@ -1,0 +1,21 @@
+<%- include('partials/head') %>
+<% const names = { best: 'Match picks', super_acca: 'Super Acca legs', safest: 'Safest legs', rollover: 'Rollover', value: 'Value bets' }; const lists = track.lists || {}; %>
+<div class="page-head"><h1>Track record</h1><p class="muted">Every pick the site shows in the default leagues is logged before kick-off and marked won or lost when the result comes in.</p></div>
+<div class="card"><h3>Live record</h3>
+<% if (!Object.keys(lists).length) { %><p class="empty">Nothing settled yet. Results are matched automatically after each match day.</p><% } else { %>
+<table class="tr"><tr><th>List</th><th>Won</th><th>Hit rate</th><th>Expected</th><th>Profit per ₦1,000</th></tr>
+<% Object.keys(names).forEach(function (k) { const r = lists[k]; if (!r) return; %>
+<tr><td><%= names[k] %></td><td><%= r.won %>/<%= r.picks %></td><td><%= pct(r.hit_rate) %></td><td><%= pct(r.expected) %></td><td class="<%= r.profit_per_1000 >= 0 ? 'won' : 'lost' %>">₦<%= r.profit_per_1000.toLocaleString() %></td></tr>
+<% }) %></table><% } %></div>
+<% if ((track.recent || []).length) { %>
+<div class="card"><h3>Recent match picks</h3><table class="tr"><tr><th>Match</th><th>Pick</th><th>Chance</th><th>Odds</th><th>Score</th><th></th></tr>
+<% track.recent.forEach(function (r) { %><tr><td><%= r.home %> v <%= r.away %></td><td><%= r.short %></td><td><%= pct(r.prob) %></td><td><%= r.odds %></td><td><%= r.score %></td><td class="<%= r.result ? 'won' : 'lost' %>"><%= r.result ? 'WON' : 'LOST' %></td></tr><% }) %></table></div>
+<% } %>
+<% if (bt && bt.matches) { const vb = (bt.value_bets || {}).by_market || {}; const mkName = { '1': 'home win', '2': 'away win', X: 'draw' }; %>
+<div class="card"><h3>Model test on past games</h3>
+<p class="muted"><%= bt.matches.toLocaleString() %> games, <%= bt.period %>. Each game was predicted using only results before it. Pick lists were judged on games the calibration had not seen (<%= bt.picks_period %>).</p>
+<table class="tr"><tr><th>Measure</th><th>Result</th></tr>
+<% (bt.picks || []).forEach(function (r) { %><tr><td><%= r.label %></td><td><%= r.won.toLocaleString() %>/<%= r.n.toLocaleString() %> won (<%= pct(r.hit) %>, expected <%= pct(r.expected) %>)</td></tr><% }) %>
+<% Object.keys(vb).forEach(function (mk) { const v = vb[mk]; %><tr><td>Value bets: <%= mkName[mk] || mk %> <span class="muted"><%= mk === 'O2.5' ? '(switched on)' : '(switched off)' %></span></td><td class="<%= v.roi >= 0 ? 'won' : 'lost' %>"><%= v.roi >= 0 ? '+' : '' %><%= (v.roi * 100).toFixed(1) %>% return over <%= v.bets %> bets</td></tr><% }) %>
+</table></div><% } %>
+<%- include('partials/foot') %>

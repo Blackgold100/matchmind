@@ -1,0 +1,232 @@
+{
+ "matches": 4487,
+ "1x2": {
+  "model_weight_1.0": {
+   "log_loss": 1.0036,
+   "accuracy": 0.5106
+  },
+  "model_weight_0.75": {
+   "log_loss": 0.9939,
+   "accuracy": 0.5177
+  },
+  "model_weight_0.5": {
+   "log_loss": 0.9865,
+   "accuracy": 0.5182
+  },
+  "model_weight_0.25": {
+   "log_loss": 0.9817,
+   "accuracy": 0.5217
+  },
+  "model_weight_0.0": {
+   "log_loss": 0.9794,
+   "accuracy": 0.5255
+  }
+ },
+ "calibration": {
+  "O0.5": {
+   "0.70-0.80": {
+    "n": 141,
+    "predicted": 0.776,
+    "actual": 0.851
+   },
+   "0.80-0.85": {
+    "n": 332,
+    "predicted": 0.83,
+    "actual": 0.895
+   },
+   "0.85-0.90": {
+    "n": 951,
+    "predicted": 0.878,
+    "actual": 0.907
+   },
+   "0.90-0.95": {
+    "n": 2095,
+    "predicted": 0.927,
+    "actual": 0.938
+   },
+   "0.95-1.00": {
+    "n": 958,
+    "predicted": 0.964,
+    "actual": 0.958
+   }
+  },
+  "O1.5": {
+   "0.70-0.80": {
+    "n": 1655,
+    "predicted": 0.751,
+    "actual": 0.767
+   },
+   "0.80-0.85": {
+    "n": 790,
+    "predicted": 0.824,
+    "actual": 0.813
+   },
+   "0.85-0.90": {
+    "n": 433,
+    "predicted": 0.871,
+    "actual": 0.859
+   },
+   "0.90-0.95": {
+    "n": 118,
+    "predicted": 0.919,
+    "actual": 0.873
+   },
+   "0.95-1.00": {
+    "n": 23,
+    "predicted": 0.963,
+    "actual": 0.913
+   }
+  },
+  "1X": {
+   "0.70-0.80": {
+    "n": 1203,
+    "predicted": 0.75,
+    "actual": 0.745
+   },
+   "0.80-0.85": {
+    "n": 505,
+    "predicted": 0.824,
+    "actual": 0.818
+   },
+   "0.85-0.90": {
+    "n": 336,
+    "predicted": 0.873,
+    "actual": 0.878
+   },
+   "0.90-0.95": {
+    "n": 227,
+    "predicted": 0.923,
+    "actual": 0.912
+   },
+   "0.95-1.00": {
+    "n": 76,
+    "predicted": 0.966,
+    "actual": 0.974
+   }
+  },
+  "X2": {
+   "0.70-0.80": {
+    "n": 658,
+    "predicted": 0.745,
+    "actual": 0.737
+   },
+   "0.80-0.85": {
+    "n": 250,
+    "predicted": 0.823,
+    "actual": 0.796
+   },
+   "0.85-0.90": {
+    "n": 123,
+    "predicted": 0.874,
+    "actual": 0.87
+   },
+   "0.90-0.95": {
+    "n": 61,
+    "predicted": 0.921,
+    "actual": 0.787
+   }
+  },
+  "H0.5": {
+   "0.70-0.80": {
+    "n": 1483,
+    "predicted": 0.75,
+    "actual": 0.764
+   },
+   "0.80-0.85": {
+    "n": 628,
+    "predicted": 0.825,
+    "actual": 0.844
+   },
+   "0.85-0.90": {
+    "n": 481,
+    "predicted": 0.873,
+    "actual": 0.879
+   },
+   "0.90-0.95": {
+    "n": 267,
+    "predicted": 0.922,
+    "actual": 0.948
+   },
+   "0.95-1.00": {
+    "n": 89,
+    "predicted": 0.966,
+    "actual": 0.966
+   }
+  },
+  "U3.5": {
+   "0.70-0.80": {
+    "n": 1401,
+    "predicted": 0.749,
+    "actual": 0.727
+   },
+   "0.80-0.85": {
+    "n": 590,
+    "predicted": 0.825,
+    "actual": 0.751
+   },
+   "0.85-0.90": {
+    "n": 396,
+    "predicted": 0.874,
+    "actual": 0.828
+   },
+   "0.90-0.95": {
+    "n": 184,
+    "predicted": 0.919,
+    "actual": 0.848
+   }
+  }
+ },
+ "value_bets": {
+  "bets": 1703,
+  "hit_rate": 0.39,
+  "avg_odds": 2.53,
+  "roi": -0.1134,
+  "by_market": {
+   "1": {
+    "bets": 211,
+    "roi": -0.0701
+   },
+   "2": {
+    "bets": 281,
+    "roi": -0.2706
+   },
+   "O2.5": {
+    "bets": 281,
+    "roi": 0.0227
+   },
+   "U2.5": {
+    "bets": 874,
+    "roi": -0.1047
+   },
+   "X": {
+    "bets": 56,
+    "roi": -0.3046
+   }
+  }
+ },
+ "picks": [
+  {
+   "label": "Rollover legs (at least 1 goal, 90%+)",
+   "n": 1819,
+   "won": 1719,
+   "hit": 0.945,
+   "expected": 0.934
+  },
+  {
+   "label": "Safest Acca legs (80%+)",
+   "n": 1540,
+   "won": 1327,
+   "hit": 0.862,
+   "expected": 0.855
+  },
+  {
+   "label": "Super Acca legs (70%+)",
+   "n": 1903,
+   "won": 1445,
+   "hit": 0.759,
+   "expected": 0.773
+  }
+ ],
+ "period": "Sep 2025 \u2013 Dec 2026",
+ "picks_period": "Mar 2026 \u2013 Dec 2026"
+}

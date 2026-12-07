@@ -1,0 +1,10 @@
+<%- include('partials/head') %>
+<div class="page-head"><h1>Super Acca</h1>
+<p class="muted">The strongest pick from each of your leagues, 8–10 legs. Each leg is at least <%= Math.round((meta.thresholds ? meta.thresholds.super_acca : 0.7) * 100) %>% likely, but chances multiply, so the whole slip lands far less often.</p></div>
+<%- include('partials/acca', { acca: acca }) %>
+<% if (acca.split.length) { %>
+  <h2 class="section">Split option</h2>
+  <p class="muted">The same legs as two smaller accas. Each lands far more often, and one losing leg no longer sinks everything.</p>
+  <div class="grid2 top"><% acca.split.forEach(function (s) { %><div><%- include('partials/acca', { acca: s }) %></div><% }) %></div>
+<% } %>
+<%- include('partials/foot') %>

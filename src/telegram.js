@@ -1,0 +1,280 @@
+// Telegram bot, run as a webhook inside the website (no separate server needed).
+// Telegram sends each message to POST /api/telegram; we reply through the Bot API.
+const crypto = require('crypto');
+const picks = require('./picks');
+const db = require('./db');
+const data = require('./data');
+
+const TOKEN = () => process.env.TELEGRAM_BOT_TOKEN || '';
+const CONF = { strong: '🟢', moderate: '🟡', risky: '🔴' };
+const MAX = 3900;
+const FOOT = '\n<i>* estimated price (the free feed only carries 1X2 and Over/Under 2.5 odds). Probabilities, not promises.</i>';
+
+// Secret Telegram sends back with every webhook call, so strangers can't post fake updates.
+function webhookSecret() {
+  if (process.env.TELEGRAM_WEBHOOK_SECRET) return process.env.TELEGRAM_WEBHOOK_SECRET;
+  return crypto.createHash('sha256').update('matchmind:' + TOKEN()).digest('hex').slice(0, 48);
+}
+
+async function api(method, body) {
+  const r = await fetch(`https://api.telegram.org/bot${TOKEN()}/${method}`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
+  });
+  const j = await r.json().catch(() => ({ ok: false, description: `HTTP ${r.status}` }));
+  if (!j.ok) console.error(`Telegram ${method} failed:`, j.description);
+  return j;
+}
+
+const esc = (s) => String(s).replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
+const pct = (p) => `${Math.round(p * 100)}%`;
+const odds = (l) => `${Number(l.odds).toFixed(2)}${l.odds_real ? '' : '*'}`;
+const flag = (code) => picks.leagueInfo(code).flag;
+
+function chunks(text) {
+  const out = [];
+  let cur = '';
+  for (const line of text.split('\n')) {
+    if (cur.length + line.length + 1 > MAX) { out.push(cur); cur = ''; }
+    cur += line + '\n';
+  }
+  if (cur.trim()) out.push(cur);
+  return out;
+}
+
+async function send(chatId, text, extra = {}) {
+  for (const part of chunks(text)) {
+    await api('sendMessage', { chat_id: chatId, text: part, parse_mode: 'HTML', disable_web_page_preview: true, ...extra });
+  }
+}
+
+// ------------------------------------------------------------------ formatting
+function fmtLeg(l, showConf = false) {
+  const conf = showConf && l.confidence ? ` ${CONF[l.confidence]}` : '';
+  return `${esc(l.home)} v ${esc(l.away)}\n   ➜ <b>${esc(l.short)}</b> · ${pct(l.prob)} · @${odds(l)}${conf}`;
+}
+
+function fmtAcca(a) {
+  if (!a.legs.length) return `<b>${a.name}</b>\nNo qualifying legs right now. ${esc(a.note || '')}`;
+  const lines = [`<b>🎯 ${a.name}</b> (${a.size} legs)`];
+  a.legs.forEach((l, i) => lines.push(`${i + 1}. ${flag(l.league)} ${fmtLeg(l)}`));
+  lines.push(`\n<b>Combined odds:</b> ${a.combined_odds.toFixed(2)}${a.all_odds_real ? '' : '*'}`);
+  lines.push(`<b>Model chance all legs win:</b> ${pct(a.combined_prob)}`);
+  if (a.value) lines.push('✅ Pays more than the model\'s chance implies (value).');
+  if (a.note) lines.push(`<i>${esc(a.note)}</i>`);
+  return lines.join('\n');
+}
+
+function fmtMatch(p) {
+  const pr = p.probs;
+  const lg = picks.leagueInfo(p.league);
+  const lines = [
+    `${lg.flag} <b>${esc(p.home)} v ${esc(p.away)}</b>`,
+    `${esc(lg.name)} · ${p.local_day}, ${p.local_time}`, '',
+    `<b>1X2:</b> ${pct(pr['1'])} / ${pct(pr.X)} / ${pct(pr['2'])}`,
+  ];
+  if (p.odds['1']) lines.push(`<b>Odds:</b> ${p.odds['1'].toFixed(2)} / ${p.odds.X.toFixed(2)} / ${p.odds['2'].toFixed(2)}`);
+  lines.push(
+    `<b>Double chance:</b> 1X ${pct(pr['1X'])} · X2 ${pct(pr.X2)} · 12 ${pct(pr['12'])}`,
+    `<b>Goals:</b> O1.5 ${pct(pr['O1.5'])} · O2.5 ${pct(pr['O2.5'])} · U3.5 ${pct(pr['U3.5'])}`,
+    `<b>At least 1 goal:</b> ${pct(pr['O0.5'])} · <b>GG:</b> ${pct(pr.BTTS)}`,
+    `<b>Expected goals:</b> ${p.xg_home.toFixed(1)} – ${p.xg_away.toFixed(1)}`,
+    `<b>Likely scores:</b> ${p.top_scores.map(([s, q]) => `${s} (${pct(q)})`).join(', ')}`,
+    `<b>Form:</b> ${esc(p.home)} ${p.form_home || '–'} · ${esc(p.away)} ${p.form_away || '–'}`,
+    `<b>Data:</b> ${p.quality_label}`,
+  );
+  if (p.best_pick) {
+    const b = p.best_pick;
+    lines.push('', `⭐ <b>Pick:</b> ${esc(b.label)} · ${pct(b.prob)} · @${odds(b)} ${CONF[b.confidence]} ${b.confidence}`);
+  }
+  for (const v of p.value || []) lines.push(`💰 <b>Value:</b> ${esc(v.label)} @${v.odds.toFixed(2)} (model ${pct(v.prob)}, edge +${Math.round(v.edge * 100)}%)`);
+  if (process.env.PUBLIC_URL) lines.push(`\n<a href="${process.env.PUBLIC_URL}/match/${encodeURIComponent(p.id)}">Open on the website</a>`);
+  return lines.join('\n') + FOOT;
+}
+
+const NO_GAMES = 'No upcoming fixtures in your leagues yet. The free feed adds weekend games on Friday and midweek games on Tuesday. Use /leagues to add more leagues.';
+
+const HELP = `<b>MatchMind</b> — football predictions for you and your friends.
+
+/today – today's picks in your leagues
+/match <i>team team</i> – full breakdown of one game
+/superacca – best pick from each league (8–10 legs)
+/safest – the 5 most likely legs (/safest 3 for 3)
+/rollover – games most likely to have at least 1 goal
+/acca – 4 strongest picks
+/value – Over 2.5 bets the model rates above the odds
+/leagues – choose this chat's leagues
+/track – how the picks have actually done
+/digest on|off – daily morning picks
+
+Probabilities, not promises. Bet only what you can afford to lose.`;
+
+// ------------------------------------------------------------------ commands
+const commands = {
+  async start(ctx) {
+    const names = ctx.leagues.map((c) => picks.leagueInfo(c).name).join(', ');
+    let text = `${HELP}\n\n<b>This chat's leagues:</b> ${esc(names)}`;
+    if (!db.HAS_DB) text += '\n<i>(League choices and the morning digest need the database: see the README.)</i>';
+    await send(ctx.chatId, text);
+  },
+  async help(ctx) { await send(ctx.chatId, HELP); },
+
+  async today(ctx) {
+    const preds = picks.today(ctx.leagues);
+    if (!preds.length) return send(ctx.chatId, NO_GAMES);
+    const lines = [`<b>📅 Picks for ${preds[0].local_day}</b>`];
+    for (const code of ctx.leagues) {
+      const games = preds.filter((p) => p.league === code);
+      if (!games.length) continue;
+      const lg = picks.leagueInfo(code);
+      lines.push(`\n${lg.flag} <b>${esc(lg.name)}</b>`);
+      for (const p of games) {
+        const b = p.best_pick;
+        const pick = b ? `<b>${esc(b.short)}</b> ${pct(b.prob)} @${odds(b)} ${CONF[b.confidence]}` : 'no pick';
+        lines.push(`${p.local_time} ${esc(p.home)} v ${esc(p.away)} ➜ ${pick}${(p.value || []).length ? ' 💰' : ''}`);
+      }
+    }
+    lines.push('\n🟢 strong 🟡 moderate 🔴 risky · 💰 value · /match for detail');
+    await send(ctx.chatId, lines.join('\n') + FOOT);
+  },
+
+  async match(ctx) {
+    if (!ctx.args) return send(ctx.chatId, 'Usage: /match arsenal chelsea');
+    const p = picks.findMatch(ctx.args);
+    if (!p) return send(ctx.chatId, `No upcoming match found for “${esc(ctx.args)}”.`);
+    await send(ctx.chatId, fmtMatch(p));
+  },
+
+  async superacca(ctx) {
+    const acca = picks.superAcca(picks.upcoming(ctx.leagues, 4));
+    let text = fmtAcca(acca);
+    for (const s of acca.split) text += `\n\n<b>${s.name}</b>: ${s.size} legs · odds ${s.combined_odds.toFixed(2)} · chance ${pct(s.combined_prob)}`;
+    if (acca.split.length) text += '\n<i>Two smaller accas: one losing leg no longer sinks everything.</i>';
+    await send(ctx.chatId, text + FOOT);
+  },
+
+  async safest(ctx) {
+    const n = Math.max(2, Math.min(10, parseInt(ctx.args, 10) || 5));
+    await send(ctx.chatId, fmtAcca(picks.safestAcca(picks.upcoming(ctx.leagues, 3), n)) + FOOT);
+  },
+
+  async rollover(ctx) {
+    const r = picks.rollover(picks.upcoming(ctx.leagues, 2));
+    if (!r.singles.length) return send(ctx.chatId, 'No games at 90%+ for a goal right now.');
+    const lines = ['<b>🔁 Rollover: at least 1 goal (Over 0.5)</b>'];
+    r.singles.forEach((l, i) => lines.push(`${i + 1}. ${flag(l.league)} ${fmtLeg(l)}`));
+    if (r.double) lines.push(`\n<b>Double (top 2):</b> odds ${r.double.combined_odds.toFixed(2)}* · chance ${pct(r.double.combined_prob)}`);
+    lines.push(`\n<b>Rollover maths:</b> at ${pct(r.singles[0].prob)} a day, the chance of no loss for 7 days is ${pct(r.survival[7])} and for 14 days ${pct(r.survival[14])}. One loss ends the roll, so bank some winnings along the way.`);
+    await send(ctx.chatId, lines.join('\n') + FOOT);
+  },
+
+  async acca(ctx) { await send(ctx.chatId, fmtAcca(picks.accaOfDay(picks.upcoming(ctx.leagues, 3))) + FOOT); },
+
+  async value(ctx) {
+    const bets = picks.valueBets(picks.upcoming(ctx.leagues, 4)).slice(0, 12);
+    if (!bets.length) return send(ctx.chatId, 'No value bets in your leagues right now.');
+    const lines = ['<b>💰 Value: Over 2.5</b> (model chance × odds beats the price by 8%+)'];
+    for (const v of bets) lines.push(`${flag(v.league)} ${fmtLeg(v)} · edge +${Math.round(v.edge * 100)}%`);
+    lines.push('\n<i>Only Over 2.5 is used: in testing it roughly broke even (+2%) while other "value" lost money against sharp bookmaker prices. See /track.</i>');
+    await send(ctx.chatId, lines.join('\n'));
+  },
+
+  async track(ctx) {
+    const t = data.track().lists || {};
+    const names = { best: 'Match picks', super_acca: 'Super Acca legs', safest: 'Safest legs', rollover: 'Rollover', value: 'Value bets' };
+    const lines = ['<b>📊 Track record</b> (settled picks, ₦1,000 flat stakes)'];
+    if (!Object.keys(t).length) lines.push('Nothing settled yet. Results arrive after each match day.');
+    for (const [k, label] of Object.entries(names)) {
+      const r = t[k];
+      if (r) lines.push(`<b>${label}:</b> ${r.won}/${r.picks} won (${pct(r.hit_rate)}, expected ${pct(r.expected)}) · ₦${r.profit_per_1000 >= 0 ? '+' : ''}${r.profit_per_1000.toLocaleString()} per ₦1,000`);
+    }
+    await send(ctx.chatId, lines.join('\n'));
+  },
+
+  async digest(ctx) {
+    if (!db.HAS_DB) return send(ctx.chatId, 'The morning digest needs the database (see the README: Vercel → Storage → Neon).');
+    const on = ctx.args.toLowerCase() !== 'off';
+    await db.setDigest(ctx.chatId, on);
+    await send(ctx.chatId, `Morning picks ${on ? 'on' : 'off'} for this chat (around 09:00).`);
+  },
+
+  async leagues(ctx) {
+    if (!db.HAS_DB) return send(ctx.chatId, 'Choosing leagues needs the database (see the README: Vercel → Storage → Neon). Until then every chat uses the default leagues.');
+    await api('sendMessage', { chat_id: ctx.chatId, text: 'Tap leagues to follow or unfollow them:', reply_markup: leagueKeyboard(ctx.leagues) });
+  },
+};
+commands.form = async (ctx) => send(ctx.chatId, 'Team form is on each match: try /match with the team name.');
+
+function leagueKeyboard(selected) {
+  const rows = [];
+  let row = [];
+  for (const lg of data.leagues().leagues) {
+    row.push({ text: `${selected.includes(lg.code) ? '✅' : '▫️'} ${lg.flag} ${lg.name}`, callback_data: `lg:${lg.code}` });
+    if (row.length === 2) { rows.push(row); row = []; }
+  }
+  if (row.length) rows.push(row);
+  rows.push([{ text: '↺ Defaults', callback_data: 'lg:__default' }, { text: '✔ Done', callback_data: 'lg:__done' }]);
+  return { inline_keyboard: rows };
+}
+
+async function onCallback(q) {
+  const chatId = q.message.chat.id;
+  const code = q.data.slice(3);
+  if (code === '__done') {
+    const names = (await db.getLeagues(chatId)).map((c) => picks.leagueInfo(c).name).join(', ');
+    await api('editMessageText', { chat_id: chatId, message_id: q.message.message_id, text: `Saved. Following: ${names}` });
+  } else {
+    let selected;
+    if (code === '__default') { selected = picks.defaultLeagues(); await db.setLeagues(chatId, selected); } else selected = await db.toggleLeague(chatId, code);
+    await api('editMessageReplyMarkup', { chat_id: chatId, message_id: q.message.message_id, reply_markup: leagueKeyboard(selected) });
+  }
+  await api('answerCallbackQuery', { callback_query_id: q.id });
+}
+
+async function handleUpdate(update) {
+  if (update.callback_query && String(update.callback_query.data || '').startsWith('lg:')) return onCallback(update.callback_query);
+  const msg = update.message;
+  if (!msg || !msg.text || !msg.text.startsWith('/')) return;
+  const [head, ...rest] = msg.text.trim().split(/\s+/);
+  const name = head.slice(1).split('@')[0].toLowerCase();
+  const fn = commands[name];
+  if (!fn) return;
+  const chat = msg.chat;
+  await db.ensureChat(chat.id, chat.type, chat.title || [chat.first_name, chat.last_name].filter(Boolean).join(' '));
+  const ctx = { chatId: chat.id, args: rest.join(' '), leagues: await db.getLeagues(chat.id) };
+  await fn(ctx);
+}
+
+// ------------------------------------------------------------------ setup + digest
+const COMMAND_LIST = [
+  ['today', "Today's picks in your leagues"], ['match', 'Full breakdown of one game'],
+  ['superacca', 'Best pick from each league'], ['safest', 'The most likely legs'],
+  ['rollover', 'Games most likely to have a goal'], ['acca', '4 strongest picks'],
+  ['value', 'Over 2.5 value bets'], ['leagues', "Choose this chat's leagues"],
+  ['track', 'How the picks have done'], ['digest', 'Morning picks on or off'], ['help', 'All commands'],
+];
+
+async function setup(baseUrl) {
+  const me = await api('getMe', {});
+  const hook = await api('setWebhook', { url: `${baseUrl}/api/telegram`, secret_token: webhookSecret(),
+    allowed_updates: ['message', 'callback_query'], drop_pending_updates: true });
+  const cmds = await api('setMyCommands', { commands: COMMAND_LIST.map(([command, description]) => ({ command, description })) });
+  const info = await api('getWebhookInfo', {});
+  return { me, hook, cmds, info };
+}
+
+async function sendDigest() {
+  const weekendPrep = [5, 6].includes(new Date(new Date().toLocaleString('en-US', { timeZone: picks.TZ })).getDay()); // Fri, Sat
+  let sent = 0;
+  for (const chat of await db.digestChats()) {
+    const preds = picks.today(chat.leagues);
+    if (!preds.length) continue;
+    const top = preds.filter((p) => p.best_pick).map((p) => p.best_pick).sort((a, b) => b.prob - a.prob).slice(0, 5);
+    let text = '<b>☀️ Good morning — today\'s top picks</b>\n' + top.map((l) => `${flag(l.league)} ${fmtLeg(l, true)}`).join('\n');
+    if (weekendPrep) text += '\n\n' + fmtAcca(picks.superAcca(picks.upcoming(chat.leagues, 3)));
+    text += '\n\n/today for every game' + FOOT;
+    try { await send(chat.chat_id, text); sent += 1; } catch (e) { console.error('Digest failed for', chat.chat_id, e.message); }
+  }
+  return sent;
+}
+
+module.exports = { handleUpdate, webhookSecret, setup, sendDigest, fmtMatch, fmtAcca, commands };

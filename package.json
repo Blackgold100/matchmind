@@ -1,0 +1,21 @@
+{
+  "name": "matchmind",
+  "version": "1.0.0",
+  "description": "Football predictions website and Telegram bot",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "test": "node --test test/site.test.js"
+  },
+  "license": "UNLICENSED",
+  "private": true,
+  "dependencies": {
+    "ejs": "^3.1.10",
+    "express": "^5.1.0",
+    "helmet": "^8.1.0",
+    "pg": "^8.16.0"
+  },
+  "engines": {
+    "node": "22.x"
+  }
+}

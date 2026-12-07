@@ -1,0 +1,10 @@
+<%- include('partials/head') %>
+<div class="page-head"><h1>Value</h1>
+<p class="muted">Over 2.5 goals bets where the model's chance × the bookmaker's odds beats the price by 8% or more. Only Over 2.5 is used: it was the one market that roughly broke even in testing. Bookmaker prices are sharp.</p></div>
+<% if (!bets.length) { %><p class="empty">No value bets in your leagues right now.</p><% } else { %>
+<div class="card"><% bets.forEach(function (l, i) { %>
+  <a class="leg" href="/match/<%= encodeURIComponent(l.match_id) %>"><span class="n"><%= i + 1 %></span>
+  <span><span class="teams-line"><%= league(l.league).flag %> <%= l.home %> v <%= l.away %></span><span class="sub">model <%= pct(l.prob) %> vs market <%= pct(1 / l.odds) %></span></span>
+  <span class="mk"><%= l.short %></span><span class="nums"><span class="pr">+<%= Math.round(l.edge * 100) %>%</span> <span class="od">@<%= odds(l) %></span></span></a>
+<% }) %></div><% } %>
+<%- include('partials/foot') %>

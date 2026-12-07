@@ -1,0 +1,16 @@
+<%- include('partials/head') %>
+<div class="page-head"><h1>Rollover</h1>
+<p class="muted">Games most likely to have at least one goal (Over 0.5), for rollover bets. One loss ends a roll, so the maths below matters.</p></div>
+<% if (!r.singles.length) { %><p class="empty">No games at 90%+ for a goal right now.</p><% } else { %>
+<div class="card"><h3>Top singles · at least 1 goal</h3>
+<% r.singles.forEach(function (l, i) { %>
+  <a class="leg" href="/match/<%= encodeURIComponent(l.match_id) %>"><span class="n"><%= i + 1 %></span>
+  <span><span class="teams-line"><%= league(l.league).flag %> <%= l.home %> v <%= l.away %></span><span class="sub"><%= l.local_day %> <%= l.local_time %> · <%= league(l.league).name %></span></span>
+  <span class="mk">Over 0.5</span><span class="nums"><span class="pr"><%= pct(l.prob) %></span> <span class="od">@<%= odds(l) %></span></span></a>
+<% }) %></div>
+<% if (r.double) { %><%- include('partials/acca', { acca: r.double }) %><% } %>
+<div class="card"><h3>Rollover maths</h3>
+<p class="muted">Chance of no loss at <%= pct(r.singles[0].prob) %> a day. In testing, games rated 90%+ for a goal had one 95% of the time. Bank some winnings along the way.</p>
+<div class="survive"><% Object.keys(r.survival).forEach(function (d) { %><div><b><%= pct(r.survival[d]) %></b><span><%= d %> days</span></div><% }) %></div></div>
+<% } %>
+<%- include('partials/foot') %>

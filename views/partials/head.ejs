@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title><%= typeof title !== 'undefined' && title ? title + ' · ' : '' %>MatchMind</title>
+<meta name="description" content="Football predictions, accas and rollover picks from a statistical model.">
+<meta name="theme-color" content="#0b1220">
+<meta name="robots" content="noindex">
+<link rel="icon" href="/static/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/static/styles.css">
+</head>
+<body>
+<header class="site-head">
+  <div class="wrap head-row">
+    <a class="brand" href="/"><span class="dot">◉</span> MatchMind</a>
+    <nav class="nav" aria-label="Main">
+      <a href="/" class="<%= path === '/' ? 'active' : '' %>">Fixtures</a>
+      <a href="/super-acca" class="<%= path === '/super-acca' ? 'active' : '' %>">Super Acca</a>
+      <a href="/safest-acca" class="<%= path === '/safest-acca' ? 'active' : '' %>">Safest Acca</a>
+      <a href="/rollover" class="<%= path === '/rollover' ? 'active' : '' %>">Rollover</a>
+      <a href="/value" class="<%= path === '/value' ? 'active' : '' %>">Value</a>
+      <a href="/track-record" class="<%= path === '/track-record' ? 'active' : '' %>">Track record</a>
+      <a href="/leagues" class="<%= path === '/leagues' ? 'active' : '' %>">My leagues</a>
+      <a href="/bot" class="btn btn-sm <%= path === '/bot' ? 'active' : '' %>">Telegram bot</a>
+    </nav>
+  </div>
+</header>
+<main class="wrap">

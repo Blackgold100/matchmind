@@ -1,0 +1,106 @@
+// Run with: npm test
+const { test, before, after } = require('node:test');
+const assert = require('node:assert');
+
+process.env.TELEGRAM_BOT_TOKEN = '123:test';
+process.env.ADMIN_KEY = 'test-admin-key';
+delete process.env.DATABASE_URL;
+
+// Capture calls to the Telegram API instead of sending them.
+const sent = [];
+const realFetch = global.fetch;
+global.fetch = async (url, opts = {}) => {
+  if (String(url).startsWith('https://api.telegram.org/')) {
+    const method = String(url).split('/').pop();
+    sent.push({ method, body: opts.body ? JSON.parse(opts.body) : {} });
+    const result = method === 'getMe' ? { username: 'matchmind_test_bot' } : method === 'getWebhookInfo' ? { url: '' } : true;
+    return { ok: true, status: 200, json: async () => ({ ok: true, result }) };
+  }
+  return realFetch(url, opts);
+};
+
+const app = require('../server');
+const picks = require('../src/picks');
+const telegram = require('../src/telegram');
+let server, base;
+
+before(async () => {
+  await new Promise((r) => { server = app.listen(0, r); });
+  base = `http://127.0.0.1:${server.address().port}`;
+});
+after(() => server.close());
+
+const get = (p, headers = {}) => realFetch(base + p, { headers, redirect: 'manual' });
+
+test('every page renders', async () => {
+  for (const p of ['/', '/?day=all', '/super-acca', '/safest-acca?legs=3', '/rollover', '/value', '/track-record', '/leagues', '/bot']) {
+    const r = await get(p);
+    assert.strictEqual(r.status, 200, p);
+    const html = await r.text();
+    assert.match(html, /MatchMind/, p);
+  }
+});
+
+test('unknown pages and matches return 404', async () => {
+  assert.strictEqual((await get('/nope')).status, 404);
+  assert.strictEqual((await get('/match/not-a-match')).status, 404);
+});
+
+test('league choice is saved in a cookie and filters pages', async () => {
+  const r = await realFetch(base + '/leagues', { method: 'POST', redirect: 'manual',
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: 'league=E0&league=XX' });
+  assert.strictEqual(r.status, 302);
+  const cookie = r.headers.get('set-cookie');
+  assert.match(cookie, /mm_leagues=E0;/);
+  const html = await (await get('/leagues', { cookie: 'mm_leagues=E0' })).text();
+  assert.match(html, /your 1 league|Following 1 league|value="E0" checked/);
+});
+
+test('acca maths: combined chance and odds multiply', () => {
+  const legs = [{ prob: 0.8, odds: 1.2, odds_real: true }, { prob: 0.5, odds: 2, odds_real: false }];
+  const a = picks.combine(legs, 'T');
+  assert.strictEqual(a.combined_prob, 0.4);
+  assert.strictEqual(a.combined_odds, 2.4);
+  assert.strictEqual(a.all_odds_real, false);
+});
+
+test('estimated prices are above 1 and real prices are kept', () => {
+  const p = { probs: { 'O0.5': 0.96, '1': 0.5 }, odds: { '1': 1.95 } };
+  assert.deepStrictEqual(picks.price(p, '1'), { odds: 1.95, real: true });
+  const est = picks.price(p, 'O0.5');
+  assert.ok(est.odds > 1 && est.odds < 1.1 && !est.real);
+});
+
+test('webhook rejects calls without the secret', async () => {
+  const r = await realFetch(base + '/api/telegram', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
+  assert.strictEqual(r.status, 401);
+});
+
+test('bot answers commands through the webhook', async () => {
+  for (const cmd of ['/start', '/help', '/today', '/superacca', '/safest 3', '/rollover', '/acca', '/value', '/track', '/leagues', '/digest on', '/match arsenal', '/today@matchmind_test_bot']) {
+    sent.length = 0;
+    const update = { update_id: 1, message: { message_id: 1, text: cmd, chat: { id: 555, type: 'private', first_name: 'Zeeb' } } };
+    const r = await realFetch(base + '/api/telegram', { method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-Telegram-Bot-Api-Secret-Token': telegram.webhookSecret() },
+      body: JSON.stringify(update) });
+    assert.strictEqual(r.status, 200, cmd);
+    assert.ok(sent.some((s) => s.method === 'sendMessage' && s.body.chat_id === 555 && s.body.text.length > 10), `no reply to ${cmd}`);
+    for (const s of sent) assert.ok(!s.body.text || s.body.text.length <= 4096, 'message too long');
+  }
+});
+
+test('admin setup page needs the key and connects the webhook', async () => {
+  assert.strictEqual((await get('/admin/telegram')).status, 401);
+  sent.length = 0;
+  const r = await get('/admin/telegram?key=test-admin-key&connect=1');
+  assert.strictEqual(r.status, 200);
+  const hook = sent.find((s) => s.method === 'setWebhook');
+  assert.ok(hook && hook.body.url.endsWith('/api/telegram') && hook.body.secret_token === telegram.webhookSecret());
+  assert.ok(sent.find((s) => s.method === 'setMyCommands'));
+});
+
+test('digest cron is protected', async () => {
+  assert.strictEqual((await get('/api/cron/digest')).status, 401);
+  const ok = await get('/api/cron/digest', { 'user-agent': 'vercel-cron/1.0' });
+  assert.strictEqual(ok.status, 200);
+});

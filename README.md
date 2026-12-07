@@ -1,0 +1,126 @@
+# MatchMind
+
+Football predictions for you and your friends: a website and a Telegram bot, running free on Vercel and GitHub, like the *Nobody Is the Problem* book site.
+
+## What it does
+
+| Feature | Website | Telegram |
+| --- | --- | --- |
+| Win/draw/loss chances, goals markets, likely scores, form and a best pick for every game | **Fixtures**, match pages | `/today`, `/match arsenal chelsea` |
+| **Super Acca**: strongest pick from each of your leagues (70%+ each), 8–10 legs, with a split into two smaller accas | **Super Acca** | `/superacca` |
+| **Safest Acca**: the most likely leg in each game that still pays 1.10+ (80%+ each), 3–8 legs | **Safest Acca** | `/safest`, `/safest 3` |
+| **Rollover**: games most likely to have at least 1 goal (90%+), plus how long a roll survives | **Rollover** | `/rollover` |
+| **Value**: Over 2.5 bets the model rates 8%+ above the bookmaker's price | **Value** | `/value` |
+| **Track record**: every pick is logged before kick-off and marked won or lost afterwards | **Track record** | `/track` |
+| **League picker**: 38 leagues; each browser and each Telegram chat chooses its own | **My leagues** | `/leagues` |
+| **Morning digest**: top 5 picks at about 09:00, plus the Super Acca on Fridays and Saturdays | — | `/digest on` / `off` |
+
+Default leagues: Premier League, Bundesliga, La Liga, Serie A, Süper Lig, Liga Portugal, Scottish Premiership, Eredivisie, Danish Superliga, Romanian SuperLiga and Argentina's Liga Profesional. Croatia HNL, Serbia SuperLiga and the Eerste Divisie are not in the free data feed.
+
+## How it fits together
+
+```
+football-data.co.uk  ──►  GitHub Actions (twice a day)  ──►  /data/*.json committed to this repo
+   (free, no key)          runs the Python model in engine/            │
+                                                                       ▼
+                                          Vercel redeploys: website + Telegram bot (webhook)
+```
+
+- **engine/** is the Python model. GitHub Actions runs it at 06:30 and 17:30 Lagos time, writes fresh predictions and the track record to `data/`, and commits them. Nothing runs on your computer.
+- **server.js** is the website and the Telegram bot in one Express app on Vercel. Telegram sends each message to `/api/telegram`, so the bot is online whenever the site is.
+- **Neon Postgres** (optional, as on the book site) remembers each Telegram chat's leagues and digest setting.
+
+## Set up (one time)
+
+### 1. Create the Telegram bot
+1. In Telegram, open **@BotFather** and send `/newbot`.
+2. Give it a name (e.g. *MatchMind Picks*) and a username ending in `bot` (e.g. `zeeb_matchmind_bot`).
+3. BotFather replies with a **token** like `7012345678:AAH...`. Copy it and keep it private.
+
+### 2. Deploy on Vercel
+1. At **vercel.com/new**, choose **Import Git Repository** and pick **matchmind**. Leave the framework as detected (Express) and the build settings empty.
+2. Before deploying, open **Environment Variables** and add:
+
+   | Name | Value |
+   | --- | --- |
+   | `TELEGRAM_BOT_TOKEN` | the token from BotFather |
+   | `TELEGRAM_BOT_USERNAME` | the bot's username without `@` |
+   | `ADMIN_KEY` | any long random text you make up (protects the setup page) |
+
+3. Click **Deploy**. When it finishes, note your address, e.g. `https://matchmind.vercel.app`.
+4. Optional but recommended: **Storage → Create Database → Neon (Postgres)**, connect it to the project for all environments, then **Deployments → ⋯ → Redeploy**. Without it, every chat uses the default leagues and the morning digest is off.
+
+### 3. Connect the bot
+1. Open `https://YOUR-SITE.vercel.app/admin/telegram?key=YOUR_ADMIN_KEY`.
+2. Check that the token shows **Set** and predictions are loaded, then press **Connect the bot to this site**.
+3. You should see **Webhook: connected** and **Command menu: set**.
+4. In Telegram, open your bot and send `/start`, then `/today`.
+5. For friends: add the bot to your group (group info → Add members → search the bot's username). In the group, send `/leagues` to choose the group's leagues.
+
+### 4. Turn on the twice-daily updates
+1. In this repo on GitHub, open **Actions**. If asked, click **I understand my workflows, go ahead and enable them**.
+2. Open **Update predictions → Run workflow** once to test it. In about 2 minutes a commit called *Update predictions…* appears, and Vercel redeploys with fresh data.
+3. After that it runs by itself every day.
+
+If Vercel does not redeploy after the bot's commits: in Vercel open **Settings → Git → Deploy Hooks**, create a hook for `main`, copy its URL, and in GitHub add it under **Settings → Secrets and variables → Actions → New repository secret** as `VERCEL_DEPLOY_HOOK`.
+
+## Things to know
+
+- **Fixtures arrive in batches.** The free feed adds weekend games on Friday afternoon and midweek games on Tuesday afternoon, so early in the week the list can be short.
+- **Odds marked `*` are estimates.** The feed has real prices only for 1X2 and Over/Under 2.5; other markets show the fair price minus a typical bookmaker margin. Check your bookmaker before staking.
+- **The morning digest** uses Vercel Cron (`vercel.json`). On the free Hobby plan it runs once a day and can arrive any time within the 09:00 hour.
+- **Vercel plan:** the free Hobby plan is for personal, non-commercial use, which fits a tool for you and your friends. Selling tips through it would need Vercel Pro.
+
+## How the model works
+
+1. **Dixon-Coles goal model per league** (`engine/matchmind/model.py`): attack and defence ratings for every team plus home advantage, fitted on the last three seasons with recent games weighted more. Uses expected goals (xG) where the feed has them.
+2. **Bookmaker blend for 1X2**: 25% model, 75% market. Bookmaker prices were sharper than the model on match results, and this blend scored best in testing.
+3. **Calibration** (`calibrate.py`): goal-market chances are corrected against the backtest so "90%" means about 90%. Nothing is rated above 96%.
+
+### Backtest (walk-forward, 4,487 games in the default leagues, Sep 2025 – Dec 2026)
+
+Every game was predicted using only results before it. Pick lists were judged on games the calibration had not seen (Mar – Dec 2026).
+
+| List | Won | Expected |
+| --- | --- | --- |
+| Rollover legs (at least 1 goal, 90%+) | 1,719 / 1,819 (95%) | 93% |
+| Safest Acca legs (80%+) | 1,327 / 1,540 (86%) | 86% |
+| Super Acca legs (70%+) | 1,445 / 1,903 (76%) | 77% |
+| Value bets: Over 2.5 | +2.3% return over 281 bets | — |
+| Value bets: 1X2 and Under 2.5 | −7% to −30% (switched off) | — |
+
+Single legs are reliable; accas multiply the risk. A 10-leg Super Acca at about 78% a leg lands roughly 1 time in 10.
+
+## Working on it locally
+
+```bash
+npm install
+npm start                       # website on http://localhost:3000
+npm test                        # 9 checks: pages, league cookie, acca maths, bot commands, webhook security
+
+cd engine
+pip install -r requirements.txt
+python -m matchmind export      # refresh /data now
+python -m matchmind backtest    # re-test the model and refit calibration (~5 min)
+```
+
+Thresholds (70% Super Acca, 80% Safest, 90% Rollover, 8% value edge) are in `engine/matchmind/config.py`. If you add a page template, add it to `src/views-manifest.js` so Vercel bundles it.
+
+| Setting | Where | Meaning |
+| --- | --- | --- |
+| `TELEGRAM_BOT_TOKEN` | Vercel | From @BotFather |
+| `TELEGRAM_BOT_USERNAME` | Vercel | Shown on the website's Telegram page |
+| `ADMIN_KEY` | Vercel | Protects `/admin/telegram` |
+| `DATABASE_URL` | Vercel (Neon adds it) | Per-chat leagues and the digest |
+| `PUBLIC_URL` | Vercel, optional | Adds "open on the website" links to bot messages |
+| `CRON_SECRET` | Vercel, optional | Vercel sends it to the digest cron |
+| `SITE_TIMEZONE` | Vercel, optional | Default `Africa/Lagos` |
+| `VERCEL_DEPLOY_HOOK` | GitHub secret, optional | Forces a redeploy after each data update |
+
+## Not built yet
+
+- Booking-code conversion to SportyBet, Bet9ja and football.com (needs a paid converter API key).
+- Friends' leaderboard and personal bet tracker.
+- Croatia HNL, Serbia SuperLiga and Eerste Divisie (need a paid data feed).
+
+Bet only what you can afford to lose.
