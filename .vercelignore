@@ -1,0 +1,5 @@
+# The Python engine runs in GitHub Actions, not on Vercel. Keeping it out of the
+# deployment stops Vercel from treating the repo as a multi-service (Services) project.
+engine/
+.github/
+test/
