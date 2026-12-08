@@ -18,7 +18,7 @@ from zoneinfo import ZoneInfo
 
 import pandas as pd
 
-from . import calibrate, config, data, markets, model
+from . import calibrate, config, data, fdorg, markets, model
 from .backtest import blend
 
 log = logging.getLogger(__name__)
@@ -121,6 +121,11 @@ class Engine:
         results = data.load_results(leagues)
         fixtures = data.load_fixtures(leagues)
         models = model.fit_all(results, leagues)
+        # Fill in games football-data.co.uk hasn't published yet (needs FOOTBALL_DATA_ORG_KEY).
+        recent = results[results["kickoff"] > results["kickoff"].max() - pd.Timedelta(days=200)]
+        known = {lg: sorted(set(g["home"]) | set(g["away"])) for lg, g in recent.groupby("league")}
+        fixtures = fdorg.merge(fixtures, fdorg.load_fixtures(
+            {lg: t for lg, t in known.items() if lg in leagues}))
         preds = []
         now = pd.Timestamp.now(tz="UTC") - pd.Timedelta(hours=2) - pd.Timedelta(days=include_past_days)
         for _, f in fixtures[fixtures["kickoff"] >= now].iterrows():

@@ -66,7 +66,7 @@ If Vercel does not redeploy after the bot's commits: in Vercel open **Settings â
 
 ## Things to know
 
-- **Fixtures arrive in batches.** The free feed adds weekend games on Friday afternoon and midweek games on Tuesday afternoon, so early in the week the list can be short.
+- **Fixtures arrive in batches.** football-data.co.uk adds weekend games on Friday afternoon and midweek games on Tuesday afternoon. With `FOOTBALL_DATA_ORG_KEY` set, the big leagues show up days earlier from football-data.org; those games have no odds until football-data.co.uk adds them, so their picks come from the model alone.
 - **Odds marked `*` are estimates.** The feed has real prices only for 1X2 and Over/Under 2.5; other markets show the fair price minus a typical bookmaker margin. Check your bookmaker before staking.
 - **The morning digest** uses Vercel Cron (`vercel.json`). On the free Hobby plan it runs once a day and can arrive any time within the 09:00 hour.
 - **Vercel plan:** the free Hobby plan is for personal, non-commercial use, which fits a tool for you and your friends. Selling tips through it would need Vercel Pro.
@@ -116,6 +116,7 @@ Thresholds (70% Super Acca, 80% Safest, 90% Rollover, 8% value edge) are in `eng
 | `CRON_SECRET` | Vercel, optional | Vercel sends it to the digest cron |
 | `SITE_TIMEZONE` | Vercel, optional | Default `Africa/Lagos` |
 | `VERCEL_DEPLOY_HOOK` | GitHub secret, optional | Forces a redeploy after each data update |
+| `FOOTBALL_DATA_ORG_KEY` | GitHub secret, recommended | Free key from football-data.org: fixtures days ahead for EPL, Championship, Bundesliga, Serie A, La Liga, Ligue 1, Eredivisie, Liga Portugal and Brazil |
 
 ## Not built yet
 

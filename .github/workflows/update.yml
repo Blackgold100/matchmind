@@ -41,6 +41,9 @@ jobs:
 
       - name: Build predictions
         working-directory: engine
+        env:
+          # Optional second fixture source (free key from football-data.org), saved as a repo secret.
+          FOOTBALL_DATA_ORG_KEY: ${{ secrets.FOOTBALL_DATA_ORG_KEY }}
         run: python -m matchmind export
 
       - name: Commit new data
