@@ -18,7 +18,7 @@ from zoneinfo import ZoneInfo
 
 import pandas as pd
 
-from . import calibrate, config, data, fdorg, markets, model, uefa
+from . import calibrate, config, data, fdorg, markets, model, players, uefa
 from .backtest import blend
 
 log = logging.getLogger(__name__)
@@ -50,6 +50,9 @@ class Prediction:
     stage: str = ""  # Champions League round, e.g. "League Stage"
     home_country: str = ""
     away_country: str = ""
+    scorers: list[dict] = field(default_factory=list)   # anytime goalscorer legs
+    builders: list[dict] = field(default_factory=list)  # "team wins and player scores" legs
+    h2h: list[dict] = field(default_factory=list)       # recent meetings
 
     @property
     def local_kickoff(self) -> datetime:
@@ -87,6 +90,7 @@ class Prediction:
             "best_pick": self.best_pick, "value": self.value, "stage": self.stage,
             "home_country": self.home_country or config.LEAGUES[self.league].country,
             "away_country": self.away_country or config.LEAGUES[self.league].country,
+            "scorers": self.scorers, "builders": self.builders, "h2h": self.h2h,
         }
 
 
@@ -119,6 +123,7 @@ class Engine:
         self.models: dict[str, model.LeagueModel] = {}
         self.results = pd.DataFrame(columns=data.COLUMNS)
         self.uefa_results = pd.DataFrame()
+        self.scorer_tally: dict[int, int] = {}   # player id -> league goals now
         self.predictions: list[Prediction] = []
         self.updated_at: datetime | None = None
         self._lock = threading.Lock()
@@ -134,22 +139,31 @@ class Engine:
         known = {lg: sorted(set(g["home"]) | set(g["away"])) for lg, g in recent.groupby("league")}
         fixtures = fdorg.merge(fixtures, fdorg.load_fixtures(
             {lg: t for lg, t in known.items() if lg in leagues}))
+        scorer_model = None
+        try:
+            lists = players.fetch_scorers({lg: t for lg, t in known.items() if lg in leagues})
+            scorer_model = players.ScorerModel(lists, results)
+            tally = {pl["id"]: pl["goals"] for info in lists.values() for pl in info["players"]}
+        except Exception:
+            log.exception("Scorer data failed")
+            tally = {}
         preds = []
         now = pd.Timestamp.now(tz="UTC") - pd.Timedelta(hours=2) - pd.Timedelta(days=include_past_days)
         for _, f in fixtures[fixtures["kickoff"] >= now].iterrows():
-            p = predict_row(f, models.get(f["league"]), results)
+            p = predict_row(f, models.get(f["league"]), results, scorer_model)
             if p:
                 preds.append(p)
         uefa_results = pd.DataFrame()
         if "CL" in leagues:
             try:
                 rows, uefa_results = uefa.load(results)
-                preds += [predict_uefa(r) for r in rows]
+                preds += [predict_uefa(r, scorer_model) for r in rows]
             except Exception:  # never let the UEFA part break the domestic picks
                 log.exception("UEFA picks failed")
         with self._lock:
             self.results, self.models, self.predictions = results, models, preds
             self.uefa_results = uefa_results
+            self.scorer_tally = tally
             self.updated_at = datetime.now(timezone.utc)
         log.info("Ready: %d models, %d upcoming predictions", len(models), len(preds))
 
@@ -212,7 +226,53 @@ class Engine:
                 "games": rows, "rating": rating}
 
 
-def predict_row(f, lm: model.LeagueModel | None, results: pd.DataFrame) -> Prediction | None:
+def head_to_head(results: pd.DataFrame, home: str, away: str, n: int = 6) -> list[dict]:
+    games = results[((results["home"] == home) & (results["away"] == away))
+                    | ((results["home"] == away) & (results["away"] == home))].tail(n)
+    return [{"date": g["kickoff"].astimezone(LOCAL).strftime("%d %b %Y"), "home": g["home"],
+             "away": g["away"], "score": f"{int(g['hg'])}-{int(g['ag'])}"}
+            for _, g in games.iloc[::-1].iterrows()]
+
+
+def _scorer_legs(pred: Prediction, sm, sc: players.ScorerModel | None, keys=None) -> None:
+    """keys: ((league, name), (league, name)) when the scorer lists use other names (UEFA)."""
+    if sc is None:
+        return
+    keys = keys or ((pred.league, pred.home), (pred.league, pred.away))
+    for side, team, xg, (key_league, key_team) in (("home", pred.home, pred.xg_home, keys[0]),
+                                                   ("away", pred.away, pred.xg_away, keys[1])):
+        if not key_team:
+            continue
+        team_players = sorted(sc.players(key_league, key_team),
+                              key=lambda pl: -players.anytime_prob(pl, xg))[:3]
+        for i, pl in enumerate(team_players):
+            prob = min(players.anytime_prob(pl, xg), PROB_CAP)
+            if prob < 0.2:
+                continue
+            base = {"match_id": pred.id, "league": pred.league, "home": pred.home, "away": pred.away,
+                    "kickoff": pred.kickoff.isoformat(), "local_day": pred.local_kickoff.strftime("%a %d %b"),
+                    "local_time": pred.local_kickoff.strftime("%H:%M"),
+                    "home_country": pred.home_country or config.LEAGUES[pred.league].country,
+                    "away_country": pred.away_country or config.LEAGUES[pred.league].country,
+                    "player_id": pl["id"], "scorer_league": key_league, "player": pl["name"], "team": team, "side": side,
+                    "season_goals": pl["goals"], "team_matches": pl["team_matches"],
+                    "played": pl["played"], "goals_before": pl["goals"], "odds_real": False}
+            pred.scorers.append({**base, "market": f"SC:{pl['id']}", "label": f"{pl['name']} to score",
+                                 "short": "Anytime scorer", "prob": round(prob, 4),
+                                 "odds": players.est_odds(prob)})
+            if i == 0:
+                bp = min(players.builder_prob(pl, sm, side), PROB_CAP)
+                if bp >= 0.15:
+                    pred.builders.append({**base, "market": f"BB:{side}:{pl['id']}",
+                                          "label": f"{team} win & {pl['name']} scores",
+                                          "short": "Bet builder", "prob": round(bp, 4),
+                                          "odds": players.est_odds(bp)})
+    pred.scorers.sort(key=lambda l: -l["prob"])
+    pred.builders.sort(key=lambda l: -l["prob"])
+
+
+def predict_row(f, lm: model.LeagueModel | None, results: pd.DataFrame,
+                sc: players.ScorerModel | None = None) -> Prediction | None:
     if lm is None:
         return None
     eg = lm.expected_goals(f["home"], f["away"])
@@ -238,10 +298,12 @@ def predict_row(f, lm: model.LeagueModel | None, results: pd.DataFrame) -> Predi
     )
     pred.best_pick = best_pick(pred)
     pred.value = value_bets(pred)
+    pred.h2h = head_to_head(results, pred.home, pred.away)
+    _scorer_legs(pred, sm, sc)
     return pred
 
 
-def predict_uefa(r: dict) -> Prediction:
+def predict_uefa(r: dict, sc: players.ScorerModel | None = None) -> Prediction:
     """A Champions League game rated by the cross-league model (no odds in the free feed)."""
     lam, mu = r["xg"]
     sm = model.score_matrix(lam, mu, uefa.RHO)
@@ -257,6 +319,7 @@ def predict_uefa(r: dict) -> Prediction:
                       home_country=r.get("home_country", ""), away_country=r.get("away_country", ""))
     pred.best_pick = best_pick(pred)
     pred.value = []
+    _scorer_legs(pred, sm, sc, (r.get("home_key") or (None, None), r.get("away_key") or (None, None)))
     return pred
 
 
@@ -350,34 +413,19 @@ def safest_acca(preds: list[Prediction], legs: int = 5, min_odds: float = 1.10) 
     return _acca(chosen, "Safest Acca", note)
 
 
-ROLLOVER_MARKETS = ["O0.5", "O1.5", "1X", "X2", "H0.5", "A0.5", "U3.5", "12", "1", "2"]
+def best_slips(per_match: list[list[dict]], legs_range: tuple[int, int], odds_range: tuple[float, float],
+               name: str, options: int = 3, max_matches: int = 14) -> list[dict]:
+    """Try every combination of legs from different matches (one leg per match).
 
-
-def rollover(preds: list[Prediction], options: int = 3) -> dict:
-    """Best 2-4 leg slip with combined odds of 1.30-1.50, most likely to win.
-
-    Every match offers its safest legs (each 80%+). All combinations of 2 to 4 legs from
-    different matches are tried; those paying 1.30-1.50 are ranked by the chance that
-    every leg wins. The top slips use different matches where possible.
+    Keeps slips whose total odds fall inside odds_range, ranks them by the chance every
+    leg wins, and returns up to `options` slips that use different matches.
     """
     from itertools import combinations
 
-    lo, hi = config.ROLLOVER_ODDS
-    min_legs, max_legs = config.ROLLOVER_LEGS
-    per_match = []
-    for p in preds:
-        if p.quality < 0.4:
-            continue
-        legs = [p.leg(m) for m in ROLLOVER_MARKETS
-                if p.probs.get(m, 0) >= config.ROLLOVER_MIN_PROB and p.price(m)[0] > 1.0]
-        legs.sort(key=lambda l: -l["prob"])
-        if legs:
-            per_match.append(legs[:3])
-    # Keep the search small: the 14 matches with the safest top leg.
-    per_match.sort(key=lambda legs: -legs[0]["prob"])
-    per_match = per_match[:14]
+    lo, hi = odds_range
+    per_match = sorted((legs for legs in per_match if legs), key=lambda legs: -legs[0]["prob"])[:max_matches]
     slips = []
-    for k in range(min_legs, max_legs + 1):
+    for k in range(legs_range[0], legs_range[1] + 1):
         for match_set in combinations(range(len(per_match)), k):
             stack = [[]]
             for mi in match_set:
@@ -385,20 +433,67 @@ def rollover(preds: list[Prediction], options: int = 3) -> dict:
             for legs in stack:
                 odds = math.prod(l["odds"] for l in legs)
                 if lo <= odds <= hi:
-                    slips.append((math.prod(l["prob"] for l in legs), odds, legs))
-    slips.sort(key=lambda s: (-s[0], len(s[2])))
+                    slips.append((math.prod(l["prob"] for l in legs), legs))
+    slips.sort(key=lambda s: (-s[0], len(s[1])))
     chosen, used = [], set()
-    for prob, odds, legs in slips:
+    for prob, legs in slips:
         ids = {l["match_id"] for l in legs}
         if chosen and ids & used:
             continue
-        chosen.append(_acca(legs, f"Rollover option {len(chosen) + 1}"))
+        chosen.append(_acca(legs, f"{name} option {len(chosen) + 1}"))
         used |= ids
         if len(chosen) == options:
             break
-    survival = {}
-    if chosen:
-        top = chosen[0]["combined_prob"]
-        survival = {d: round(top ** d, 3) for d in (3, 5, 7, 10, 14)}
-    return {"name": "Rollover", "slips": chosen, "survival": survival,
-            "odds_range": [lo, hi], "legs_range": [min_legs, max_legs]}
+    return chosen
+
+
+def _survival(slips: list[dict]) -> dict:
+    if not slips:
+        return {}
+    top = slips[0]["combined_prob"]
+    return {d: round(top ** d, 3) for d in (3, 5, 7, 10, 14)}
+
+
+ROLLOVER_MARKETS = ["O0.5", "O1.5", "1X", "X2", "H0.5", "A0.5", "U3.5", "12", "1", "2"]
+
+
+def rollover(preds: list[Prediction], options: int = 3) -> dict:
+    """Safest 2-4 leg slip with total odds of 1.30-1.50 (each leg 80%+)."""
+    per_match = []
+    for p in preds:
+        if p.quality < 0.4:
+            continue
+        legs = [p.leg(m) for m in ROLLOVER_MARKETS
+                if p.probs.get(m, 0) >= config.ROLLOVER_MIN_PROB and p.price(m)[0] > 1.0]
+        per_match.append(sorted(legs, key=lambda l: -l["prob"])[:3])
+    slips = best_slips(per_match, config.ROLLOVER_LEGS, config.ROLLOVER_ODDS, "Rollover", options)
+    return {"name": "Rollover", "slips": slips, "survival": _survival(slips),
+            "odds_range": list(config.ROLLOVER_ODDS), "legs_range": list(config.ROLLOVER_LEGS)}
+
+
+def win_combo(preds: list[Prediction], options: int = 3) -> dict:
+    """Straight wins only (home or away), 2-4 games, total odds 2.00-4.00, most likely first."""
+    per_match = []
+    for p in preds:
+        if p.quality < 0.4:
+            continue
+        legs = [p.leg(m) for m in ("1", "2") if p.probs.get(m, 0) >= config.WIN_COMBO_MIN_PROB]
+        per_match.append(legs)
+    slips = best_slips(per_match, config.WIN_COMBO_LEGS, config.WIN_COMBO_ODDS, "Win combo", options)
+    return {"name": "Win combo", "slips": slips, "odds_range": list(config.WIN_COMBO_ODDS),
+            "legs_range": list(config.WIN_COMBO_LEGS)}
+
+
+def scorer_combo(preds: list[Prediction], options: int = 3) -> dict:
+    """Anytime goalscorers from different games, 2-3 players, total odds 2.50-6.00."""
+    # Champions League scorers are left out: the free data can't confirm European goals.
+    per_match = [[l for l in p.scorers if l["prob"] >= config.SCORER_MIN_PROB][:2]
+                 for p in preds if p.quality >= 0.4 and p.league != "CL"]
+    slips = best_slips(per_match, config.SCORER_COMBO_LEGS, config.SCORER_COMBO_ODDS, "Scorer combo", options)
+    return {"name": "Scorer combo", "slips": slips, "odds_range": list(config.SCORER_COMBO_ODDS),
+            "legs_range": list(config.SCORER_COMBO_LEGS)}
+
+
+def top_builders(preds: list[Prediction], n: int = 6) -> list[dict]:
+    legs = [b for p in preds if p.quality >= 0.4 and p.league != "CL" for b in p.builders[:1]]
+    return sorted(legs, key=lambda l: -l["prob"])[:n]

@@ -29,4 +29,16 @@
   <div class="kv"><span>Form, last 5 games (W win, D draw, L loss)</span><b><%= p.form_home || '–' %> · <%= p.form_away || '–' %></b></div>
   <div class="kv"><span>Data quality</span><b><%= p.quality_label %></b></div>
 </div>
+<% if ((p.scorers || []).length) { %>
+<h2 class="section">Likely goalscorers</h2>
+<div class="card"><table class="tr"><tr><th>Player</th><th>Chance to score</th><th>Season</th><th>Est. odds</th></tr>
+<% p.scorers.forEach(function (l) { %><tr><td><b><%= l.player %></b> <span class="sub"><%= l.team %></span></td><td class="won"><%= pct(l.prob) %> <span class="sub"><%= inTen(l.prob) %></span></td><td><%= l.season_goals %> goals in <%= l.played %> games</td><td><%= odds(l) %></td></tr><% }) %>
+</table>
+<% (p.builders || []).forEach(function (b) { %><p style="margin-top:10px">🧩 <b><%= plain(b) %></b>: <%= pct(b.prob) %> · @<%= odds(b) %></p><% }) %>
+</div><% } %>
+<% if ((p.h2h || []).length) { const h = p.h2h; let hw = 0, d = 0, aw = 0; h.forEach(function (g) { const sc = g.score.split('-').map(Number); const homeTeamGoals = g.home === p.home ? sc[0] : sc[1]; const awayTeamGoals = g.home === p.home ? sc[1] : sc[0]; if (homeTeamGoals > awayTeamGoals) hw++; else if (homeTeamGoals === awayTeamGoals) d++; else aw++; }); %>
+<h2 class="section">Head to head</h2>
+<div class="card"><p><b><%= p.home %></b> <%= hw %> wins · <%= d %> draws · <b><%= p.away %></b> <%= aw %> wins (last <%= h.length %> meetings)</p>
+<table class="tr"><% h.forEach(function (g) { %><tr><td class="sub"><%= g.date %></td><td><%= g.home %> <b><%= g.score %></b> <%= g.away %></td></tr><% }) %></table></div>
+<% } %>
 <%- include('partials/foot') %>

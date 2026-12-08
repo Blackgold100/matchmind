@@ -86,6 +86,8 @@ function fmtMatch(p) {
     const b = p.best_pick;
     lines.push('', `⭐ <b>Our pick: ${esc(picks.plain(b))}</b>`, `${pct(b.prob)} (${picks.inTen(b.prob)}) ${CONF[b.confidence]} ${b.confidence}`, `<i>Bet: ${esc(picks.bookie(b))} @${odds(b)}</i>`);
   }
+  if ((p.scorers || []).length) lines.push('', '<b>Likely scorers:</b> ' + p.scorers.slice(0, 4).map((l) => `${esc(l.player)} ${pct(l.prob)}`).join(', '));
+  if ((p.h2h || []).length) lines.push(`<b>Last meetings:</b> ${p.h2h.slice(0, 4).map((g) => `${esc(g.home)} ${g.score} ${esc(g.away)}`).join(' · ')}`);
   for (const v of p.value || []) lines.push(`💰 <b>Value:</b> ${esc(v.label)} @${v.odds.toFixed(2)} (model ${pct(v.prob)}, edge +${Math.round(v.edge * 100)}%)`);
   if (process.env.PUBLIC_URL) lines.push(`\n<a href="${process.env.PUBLIC_URL}/match/${encodeURIComponent(p.id)}">Open on the website</a>`);
   return lines.join('\n') + FOOT;
@@ -102,6 +104,9 @@ const HELP = `<b>MatchMind</b> — football predictions for you and your friends
 /rollover – safest 2–4 game slip at 1.30–1.50 odds
 /uefa – Champions League picks
 /acca – 4 strongest picks
+/combos – win combo, goalscorer combo, bet builders
+/scorers – most likely goalscorers
+/results – how our slips did
 /value – Over 2.5 bets the model rates above the odds
 /leagues – choose this chat's leagues
 /track – how the picks have actually done
@@ -182,6 +187,42 @@ const commands = {
     const acca = picks.accaOfDay(picks.upcoming(['CL'], 3), 4);
     acca.name = 'UEFA Acca';
     await send(ctx.chatId, lines.join('\n') + '\n\n' + fmtAcca(acca) + FOOT);
+  },
+
+  async combos(ctx) {
+    const todays = picks.today(ctx.leagues);
+    const w = picks.winCombo(todays);
+    const sc = picks.scorerCombo(todays);
+    let text = `<b>🏆 Win combo</b> (straight wins, odds ${w.odds_range[0].toFixed(2)}–${w.odds_range[1].toFixed(2)})\n`;
+    text += w.slips.length ? fmtAcca(w.slips[0]) : 'No winner combination fits today.';
+    text += `\n\n<b>⚽ Goalscorer combo</b> (odds ${sc.odds_range[0].toFixed(2)}–${sc.odds_range[1].toFixed(2)})\n`;
+    text += sc.slips.length ? fmtAcca(sc.slips[0]) : 'No scorer combination fits today.';
+    const b = picks.topBuilders(picks.upcoming(ctx.leagues, 3), 3);
+    if (b.length) text += '\n\n<b>🧩 Bet builders</b> (team wins + its top scorer scores)\n' + b.map((l) => `${esc(l.home)} v ${esc(l.away)}\n   ➜ <b>${esc(picks.plain(l))}</b> · ${pct(l.prob)} · @${odds(l)}`).join('\n');
+    await send(ctx.chatId, text + FOOT);
+  },
+
+  async scorers(ctx) {
+    const list = picks.topScorers(picks.upcoming(ctx.leagues, 3), 12);
+    if (!list.length) return send(ctx.chatId, 'No scorer data for your leagues in the next 3 days.');
+    const lines = ['<b>⚽ Most likely goalscorers</b> (next 3 days)'];
+    for (const l of list) lines.push(`${flag(l.league)} <b>${esc(l.player)}</b> (${esc(l.team)}) · ${pct(l.prob)} · @${odds(l)}\n   ${esc(l.home)} v ${esc(l.away)}, ${l.local_day} ${l.local_time} · ${l.season_goals} goals in ${l.played} games`);
+    lines.push('\n<i>Estimated odds. We can\'t see team news: check the player is starting.</i>');
+    await send(ctx.chatId, lines.join('\n'));
+  },
+
+  async results(ctx) {
+    const r = data.results();
+    const sum = r.summary || {};
+    const lines = ['<b>📊 How our slips did</b> (won only if every game lands)'];
+    if (!Object.keys(sum).length) lines.push('No slips settled yet.');
+    for (const [k, v] of Object.entries(sum)) lines.push(`<b>${esc(k)}:</b> ${v.won}/${v.slips} won (${pct(v.hit_rate)}, expected ${pct(v.expected)}) · ₦${v.profit_per_1000 >= 0 ? '+' : ''}${v.profit_per_1000.toLocaleString()} per ₦1,000`);
+    const mark = (x) => (x === true ? '✅' : x === false ? '❌' : x === 'void' ? '➖' : '⏳');
+    const recent = (r.slips || []).slice(0, 6);
+    if (recent.length) lines.push('\n<b>Latest slips</b>');
+    for (const s of recent) lines.push(`${mark(s.result)} ${esc(s.name)} · ${s.day} · odds ${s.odds.toFixed(2)} · ${s.legs.map((l) => mark(l.result)).join('')}`);
+    if (process.env.PUBLIC_URL) lines.push(`\nFull list: ${process.env.PUBLIC_URL}/results`);
+    await send(ctx.chatId, lines.join('\n'));
   },
 
   async acca(ctx) { await send(ctx.chatId, fmtAcca(picks.accaOfDay(picks.upcoming(ctx.leagues, 3))) + FOOT); },
@@ -267,7 +308,7 @@ const COMMAND_LIST = [
   ['superacca', 'Best pick from each league'], ['safest', 'The most likely legs'],
   ['rollover', 'Safest slip at 1.30-1.50 odds'], ['uefa', 'Champions League picks'], ['acca', '4 strongest picks'],
   ['value', 'Over 2.5 value bets'], ['leagues', "Choose this chat's leagues"],
-  ['track', 'How the picks have done'], ['digest', 'Morning picks on or off'], ['help', 'All commands'],
+  ['combos', 'Win and goalscorer combos'], ['scorers', 'Most likely goalscorers'], ['results', 'How our slips did'], ['track', 'How single picks have done'], ['digest', 'Morning picks on or off'], ['help', 'All commands'],
 ];
 
 async function setup(baseUrl) {

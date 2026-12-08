@@ -106,6 +106,65 @@ function safestAcca(preds, size = 5, minOdds = 1.1) {
   return combine(legs, 'Safest Acca', legs.length === size ? '' : `Only ${legs.length} leg(s) reached ${Math.round(min * 100)}%+.`);
 }
 
+// Try every combination of legs from different matches (one leg per match); keep slips whose
+// total odds land in [lo, hi]; rank by the chance every leg wins; return slips on different games.
+function bestSlips(perMatch, [minLegs, maxLegs], [lo, hi], name, options = 3, maxMatches = 14) {
+  perMatch = perMatch.filter((l) => l.length).sort((a, b) => b[0].prob - a[0].prob).slice(0, maxMatches);
+  const slips = [];
+  const walk = (start, chosen) => {
+    if (chosen.length >= minLegs) {
+      const odds = chosen.reduce((x, l) => x * l.odds, 1);
+      if (odds >= lo && odds <= hi) slips.push({ prob: chosen.reduce((x, l) => x * l.prob, 1), legs: chosen });
+    }
+    if (chosen.length === maxLegs) return;
+    for (let i = start; i < perMatch.length; i++) for (const l of perMatch[i]) walk(i + 1, [...chosen, l]);
+  };
+  walk(0, []);
+  slips.sort((a, b) => (b.prob - a.prob) || (a.legs.length - b.legs.length));
+  const chosen = [];
+  const used = new Set();
+  for (const s of slips) {
+    const ids = s.legs.map((l) => l.match_id);
+    if (chosen.length && ids.some((id) => used.has(id))) continue;
+    chosen.push(combine(s.legs, `${name} option ${chosen.length + 1}`));
+    ids.forEach((id) => used.add(id));
+    if (chosen.length === options) break;
+  }
+  return chosen;
+}
+
+function combosConfig() {
+  const c = data.meta().combos || {};
+  return { win: c.win || { odds: [2, 4], legs: [2, 4], min_prob: 0.55 },
+    scorer: c.scorer || { odds: [2.5, 6], legs: [2, 3], min_prob: 0.35 } };
+}
+
+// Straight wins only (home or away), most likely 2-4 game slip at total odds 2.00-4.00.
+function winCombo(preds, options = 3) {
+  const c = combosConfig().win;
+  const perMatch = preds.filter((p) => p.quality >= 0.4)
+    .map((p) => ['1', '2'].filter((m) => (p.probs[m] || 0) >= c.min_prob).map((m) => leg(p, m)));
+  return { slips: bestSlips(perMatch, c.legs, c.odds, 'Win combo', options), odds_range: c.odds, legs_range: c.legs };
+}
+
+// Anytime goalscorers from different games (Champions League excluded: can't be confirmed).
+function scorerCombo(preds, options = 3) {
+  const c = combosConfig().scorer;
+  const perMatch = preds.filter((p) => p.quality >= 0.4 && p.league !== 'CL')
+    .map((p) => (p.scorers || []).filter((l) => l.prob >= c.min_prob).slice(0, 2));
+  return { slips: bestSlips(perMatch, c.legs, c.odds, 'Scorer combo', options), odds_range: c.odds, legs_range: c.legs };
+}
+
+function topBuilders(preds, n = 6) {
+  return preds.filter((p) => p.quality >= 0.4 && p.league !== 'CL').flatMap((p) => (p.builders || []).slice(0, 1))
+    .sort((a, b) => b.prob - a.prob).slice(0, n);
+}
+
+function topScorers(preds, n = 12) {
+  return preds.filter((p) => p.quality >= 0.4).flatMap((p) => (p.scorers || []).slice(0, 2))
+    .sort((a, b) => b.prob - a.prob).slice(0, n);
+}
+
 const ROLLOVER_MARKETS = ['O0.5', 'O1.5', '1X', 'X2', 'H0.5', 'A0.5', 'U3.5', '12', '1', '2'];
 
 // Best 2-4 leg slip with combined odds 1.30-1.50, ranked by the chance every leg wins.
@@ -122,27 +181,7 @@ function rollover(preds, options = 3) {
       .map((m) => leg(p, m)).sort((a, b) => b.prob - a.prob).slice(0, 3);
     if (legs.length) perMatch.push(legs);
   }
-  perMatch = perMatch.sort((a, b) => b[0].prob - a[0].prob).slice(0, 14);
-  const slips = [];
-  const pick = (start, chosen) => {
-    if (chosen.length >= minLegs) {
-      const odds = chosen.reduce((x, l) => x * l.odds, 1);
-      if (odds >= lo && odds <= hi) slips.push({ prob: chosen.reduce((x, l) => x * l.prob, 1), odds, legs: chosen });
-    }
-    if (chosen.length === maxLegs) return;
-    for (let i = start; i < perMatch.length; i++) for (const l of perMatch[i]) pick(i + 1, [...chosen, l]);
-  };
-  pick(0, []);
-  slips.sort((a, b) => (b.prob - a.prob) || (a.legs.length - b.legs.length));
-  const chosen = [];
-  const used = new Set();
-  for (const s of slips) {
-    const ids = s.legs.map((l) => l.match_id);
-    if (chosen.length && ids.some((id) => used.has(id))) continue;
-    chosen.push(combine(s.legs, `Rollover option ${chosen.length + 1}`));
-    ids.forEach((id) => used.add(id));
-    if (chosen.length === options) break;
-  }
+  const chosen = bestSlips(perMatch, [minLegs, maxLegs], [lo, hi], 'Rollover', options);
   const survival = {};
   if (chosen.length) for (const d of [3, 5, 7, 10, 14]) survival[d] = Math.pow(chosen[0].combined_prob, d);
   return { slips: chosen, survival, odds_range: [lo, hi], legs_range: [minLegs, maxLegs] };
@@ -171,6 +210,8 @@ function validLeagues(codes) {
 // Plain-English description of a pick, with team names.
 function plain(l) {
   const h = l.home, a = l.away;
+  if (String(l.market).startsWith('SC:')) return `${l.player} to score (${l.team})`;
+  if (String(l.market).startsWith('BB:')) return `${l.team} win & ${l.player} scores`;
   return ({
     '1': `${h} to win`, '2': `${a} to win`, X: 'Draw',
     '1X': `${h} win or draw`, X2: `${a} win or draw`, '12': 'Either team wins (no draw)',
@@ -189,7 +230,11 @@ const BOOKIE = {
   'U3.5': 'Total goals: Under 3.5', BTTS: 'Both teams to score: Yes (GG)', NG: 'Both teams to score: No (NG)',
   'H0.5': 'Home team total goals: Over 0.5', 'A0.5': 'Away team total goals: Over 0.5',
 };
-const bookie = (l) => BOOKIE[l.market] || l.short;
+const bookie = (l) => {
+  if (String(l.market).startsWith('SC:')) return `Anytime goalscorer: ${l.player}`;
+  if (String(l.market).startsWith('BB:')) return `Bet builder: ${l.team} to win + ${l.player} anytime scorer`;
+  return BOOKIE[l.market] || l.short;
+};
 // "about 8 in 10"
 function inTen(p) {
   if (p >= 0.945) return `about ${Math.min(19, Math.round(p * 20))} in 20`;
@@ -214,5 +259,5 @@ function flag(country) {
   return iso ? String.fromCodePoint(...[...iso].map((c) => 0x1f1e6 + c.charCodeAt(0) - 65)) : '';
 }
 
-module.exports = { plain, bookie, inTen, flag, MARKETS, TZ, upcoming, today, findMatch, superAcca, safestAcca, rollover, accaOfDay,
+module.exports = { plain, bookie, inTen, flag, winCombo, scorerCombo, topBuilders, topScorers, bestSlips, MARKETS, TZ, upcoming, today, findMatch, superAcca, safestAcca, rollover, accaOfDay,
   valueBets, leagueInfo, defaultLeagues, validLeagues, combine, price, leg, localDate };

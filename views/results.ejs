@@ -1,0 +1,40 @@
+<%- include('partials/head') %>
+<% const lists = track.lists || {}; const sum = results.summary || {};
+   const legNames = { best: 'Match picks', super_acca: 'Super Acca legs', safest: 'Safest legs', rollover: 'Rollover legs', win_combo: 'Win combo legs', scorer_combo: 'Scorer combo legs', builder: 'Bet builders', uefa_acca: 'UEFA Acca legs', value: 'Value bets' };
+   const mark = function (r) { return r === true ? '✅' : r === false ? '❌' : r === 'void' ? '➖' : '⏳'; }; %>
+<div class="page-head"><h1>Results</h1><p class="muted">Every slip is saved before kick-off (the first one shown each day) and marked won only if every game in it lands. Nothing is edited afterwards.</p></div>
+
+<div class="card"><h3>How the slips did</h3>
+<% if (!Object.keys(sum).length) { %><p class="empty">No slips settled yet. Results appear here a day or two after each match day.</p><% } else { %>
+<table class="tr"><tr><th>Slip</th><th>Won</th><th>Hit rate</th><th>Expected</th><th>Profit per ₦1,000</th></tr>
+<% Object.keys(sum).forEach(function (k) { const r = sum[k]; %>
+<tr><td><%= k %></td><td><%= r.won %>/<%= r.slips %></td><td><%= pct(r.hit_rate) %></td><td><%= pct(r.expected) %></td><td class="<%= r.profit_per_1000 >= 0 ? 'won' : 'lost' %>">₦<%= r.profit_per_1000.toLocaleString() %></td></tr>
+<% }) %></table><% } %></div>
+
+<h2 class="section">Slip by slip</h2>
+<% if (!(results.slips || []).length) { %><p class="empty">No slips saved yet.</p><% } %>
+<% (results.slips || []).forEach(function (s) { %>
+<details class="slip">
+  <summary><span class="slip-mark"><%= mark(s.result) %></span> <b><%= s.name %></b> · <%= s.day %> · <%= s.legs.length %> games · odds <%= s.odds.toFixed(2) %><%= s.all_odds_real ? '' : '*' %> · chance <%= pct(s.prob) %></summary>
+  <table class="tr">
+  <% s.legs.forEach(function (l) { %><tr><td><%= mark(l.result) %></td><td><%= l.home %> v <%= l.away %></td><td><%= plain(l) %></td><td><%= pct(l.prob) %></td><td><%= l.score || '–' %></td></tr><% }) %>
+  </table>
+</details>
+<% }) %>
+
+<div class="card"><h3>Single picks</h3>
+<% if (!Object.keys(lists).length) { %><p class="empty">Nothing settled yet.</p><% } else { %>
+<table class="tr"><tr><th>List</th><th>Won</th><th>Hit rate</th><th>Expected</th><th>Profit per ₦1,000</th></tr>
+<% Object.keys(legNames).forEach(function (k) { const r = lists[k]; if (!r) return; %>
+<tr><td><%= legNames[k] %></td><td><%= r.won %>/<%= r.picks %></td><td><%= pct(r.hit_rate) %></td><td><%= pct(r.expected) %></td><td class="<%= r.profit_per_1000 >= 0 ? 'won' : 'lost' %>">₦<%= r.profit_per_1000.toLocaleString() %></td></tr>
+<% }) %></table><% } %></div>
+<p class="muted">✅ won · ❌ lost · ➖ void (match postponed, or a scorer result we couldn't confirm) · ⏳ waiting for the result</p>
+
+<% if (bt && bt.matches) { const vb = (bt.value_bets || {}).by_market || {}; const mkName = { '1': 'home win', '2': 'away win', X: 'draw' }; %>
+<div class="card"><h3>Model test on past games</h3>
+<p class="muted"><%= bt.matches.toLocaleString() %> games, <%= bt.period %>. Each game was predicted using only results before it.</p>
+<table class="tr"><tr><th>Measure</th><th>Result</th></tr>
+<% (bt.picks || []).forEach(function (r) { %><tr><td><%= r.label %></td><td><%= r.won.toLocaleString() %>/<%= r.n.toLocaleString() %> won (<%= pct(r.hit) %>, expected <%= pct(r.expected) %>)</td></tr><% }) %>
+<% Object.keys(vb).forEach(function (mk) { const v = vb[mk]; %><tr><td>Value bets: <%= mkName[mk] || mk %> <span class="muted"><%= mk === 'O2.5' ? '(switched on)' : '(switched off)' %></span></td><td class="<%= v.roi >= 0 ? 'won' : 'lost' %>"><%= v.roi >= 0 ? '+' : '' %><%= (v.roi * 100).toFixed(1) %>% return over <%= v.bets %> bets</td></tr><% }) %>
+</table></div><% } %>
+<%- include('partials/foot') %>

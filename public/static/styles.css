@@ -131,3 +131,8 @@ table.tr th { color: var(--muted); font-weight: 600; font-size: 12.5px; }
 .explain ul, .plain-list { margin: 10px 0 4px; padding-left: 20px; color: var(--text); }
 .explain li, .plain-list li { margin: 6px 0; }
 .card p { margin: 6px 0; }
+
+.slip { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 10px 14px; margin-bottom: 8px; }
+.slip summary { cursor: pointer; }
+.slip table { margin-top: 8px; }
+.slip-mark { font-size: 16px; }

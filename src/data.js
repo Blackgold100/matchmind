@@ -10,8 +10,9 @@ const FILES = {
   track: path.join(__dirname, '..', 'data', 'track.json'),
   backtest: path.join(__dirname, '..', 'data', 'backtest.json'),
   meta: path.join(__dirname, '..', 'data', 'meta.json'),
+  results: path.join(__dirname, '..', 'data', 'results.json'),
 };
-const EMPTY = { predictions: [], leagues: { default: [], leagues: [] }, track: { lists: {}, recent: [] }, backtest: {}, meta: {} };
+const EMPTY = { predictions: [], leagues: { default: [], leagues: [] }, track: { lists: {}, recent: [] }, backtest: {}, meta: {}, results: { summary: {}, slips: [] } };
 
 const cache = {};
 function load(name) {
@@ -34,4 +35,5 @@ module.exports = {
   track: () => load('track'),
   backtest: () => load('backtest'),
   meta: () => load('meta'),
+  results: () => load('results'),
 };

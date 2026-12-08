@@ -1,0 +1,38 @@
+<%- include('partials/head') %>
+<div class="page-head"><h1>Combos & scorers</h1>
+<p class="muted">Slips built by testing every combination of today's best picks<%= day ? ' (' + day + ')' : '' %> and keeping the ones most likely to land in each odds range.</p></div>
+
+<h2 class="section">Win combo</h2>
+<p class="muted">Straight wins only (no draws, no goals markets): <%= win.legs_range[0] %>–<%= win.legs_range[1] %> teams to win, total odds <%= win.odds_range[0].toFixed(2) %>–<%= win.odds_range[1].toFixed(2) %>. Each team is at least <%= Math.round((meta.combos ? meta.combos.win.min_prob : 0.55) * 100) %>% to win.</p>
+<% if (!win.slips.length) { %><p class="empty">No combination of today's likely winners lands in that odds range.</p><% } %>
+<% win.slips.forEach(function (s) { %><%- include('partials/acca', { acca: s }) %><% }) %>
+
+<h2 class="section">Goalscorer combo</h2>
+<p class="muted">Anytime goalscorers from different games, <%= scorer.legs_range[0] %>–<%= scorer.legs_range[1] %> players, total odds <%= scorer.odds_range[0].toFixed(2) %>–<%= scorer.odds_range[1].toFixed(2) %>. A player's chance comes from his share of his team's league goals, how often he plays, and how many goals his team is expected to score.</p>
+<% if (!scorer.slips.length) { %><p class="empty">No scorer combination fits today. Scorer data covers the Premier League, Championship, Bundesliga, Serie A, La Liga, Ligue 1, Eredivisie, Liga Portugal and Brazil.</p><% } %>
+<% scorer.slips.forEach(function (s) { %><%- include('partials/acca', { acca: s }) %><% }) %>
+
+<h2 class="section">Bet builders: team wins and its top scorer scores</h2>
+<p class="muted">Both must happen in the same game. Worked out together from the predicted scorelines, so the two parts aren't treated as unrelated.</p>
+<% if (!builders.length) { %><p class="empty">No bet builders in the next 3 days.</p><% } else { %>
+<div class="card"><% builders.forEach(function (l, i) { %>
+  <a class="leg" href="/match/<%= encodeURIComponent(l.match_id) %>"><span class="n"><%= i + 1 %></span>
+  <span><span class="teams-line"><span class="flag"><%= flag(l.home_country) %></span> <%= l.home %> v <%= l.away %></span>
+  <span class="sub"><%= league(l.league).name %> · <%= l.local_day %> <%= l.local_time %></span>
+  <span class="pick-plain">✔ <%= plain(l) %></span><span class="sub">Bet: <%= bookie(l) %> · <%= l.player %> has <%= l.season_goals %> league goals in <%= l.played %> games</span></span>
+  <span class="nums"><span class="pr"><%= pct(l.prob) %></span><span class="sub"><%= inTen(l.prob) %></span><span class="od">@<%= odds(l) %></span></span></a>
+<% }) %></div><% } %>
+
+<h2 class="section">Most likely scorers (next 3 days)</h2>
+<% if (!scorers.length) { %><p class="empty">No scorer data for the next 3 days.</p><% } else { %>
+<div class="card"><table class="tr"><tr><th>Player</th><th>Game</th><th>Chance to score</th><th>Season</th><th>Est. odds</th></tr>
+<% scorers.forEach(function (l) { %><tr><td><b><%= l.player %></b><br><span class="sub"><%= l.team %></span></td><td><a href="/match/<%= encodeURIComponent(l.match_id) %>"><%= l.home %> v <%= l.away %></a><br><span class="sub"><%= l.local_day %> <%= l.local_time %></span></td><td class="won"><%= pct(l.prob) %><br><span class="sub"><%= inTen(l.prob) %></span></td><td><%= l.season_goals %> goals in <%= l.played %> games</td><td><%= odds(l) %></td></tr><% }) %>
+</table></div><% } %>
+
+<div class="card"><h3>Good to know</h3><ul class="plain-list">
+<li>Scorer odds are our estimates (*): bookmakers take a bigger cut on scorer markets, so check the real price.</li>
+<li>We can't see team news. If a player is injured or rested, the pick is void at most bookmakers, but check yours.</li>
+<li>Player shots on target aren't offered: no free data source publishes them.</li>
+<li>Head-to-head records are shown on each match page. They're for context: the model already weighs both teams' recent form, which predicts better than old meetings.</li>
+</ul></div>
+<%- include('partials/foot') %>

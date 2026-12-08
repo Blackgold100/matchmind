@@ -140,8 +140,8 @@ def _team_group(team: dict, country_of: dict[int, str], domestic: dict[str, mode
         if name:
             i = dm.index(name)
             q = min(1.0, dm.team_matches.get(name, 0) / 20.0)
-            return lg, float(dm.attack[i]), float(dm.defence[i]), q
-    return f"XX:{c or 'Unknown'}", 0.0, 0.0, 0.3
+            return lg, float(dm.attack[i]), float(dm.defence[i]), q, name
+    return f"XX:{c or 'Unknown'}", 0.0, 0.0, 0.3, None
 
 
 def fit(matches: list[dict], country_of: dict[int, str], results: pd.DataFrame,
@@ -162,8 +162,8 @@ def fit(matches: list[dict], country_of: dict[int, str], results: pd.DataFrame,
     for season, ms in by_season.items():
         dom = _domestic(results, pd.Timestamp(datetime(season, 9, 1), tz="UTC"), leagues)
         for m in ms:
-            gh, ah, dh, _ = _team_group(m["homeTeam"], country_of, dom)
-            ga, aa, da, _ = _team_group(m["awayTeam"], country_of, dom)
+            gh, ah, dh, _, _ = _team_group(m["homeTeam"], country_of, dom)
+            ga, aa, da, _, _ = _team_group(m["awayTeam"], country_of, dom)
             ft = m["score"]["fullTime"]
             # Knockout ties can go to extra time; use the 90-minute score when given.
             rt = m["score"].get("regularTime") or ft
@@ -198,17 +198,20 @@ def fit(matches: list[dict], country_of: dict[int, str], results: pd.DataFrame,
 
     # Current ratings for every team in the competition.
     dom_now = _domestic(results, upto or pd.Timestamp.now(tz="UTC"), leagues)
-    ratings, team_league, quality = {}, {}, {}
+    ratings, team_league, quality, domestic_name = {}, {}, {}, {}
     for m in matches:
         for t in (m["homeTeam"], m["awayTeam"]):
             if t.get("id") is None or t["id"] in team_league:
                 continue
-            g, a, d, q = _team_group(t, country_of, dom_now)
+            g, a, d, q, nm = _team_group(t, country_of, dom_now)
             team_league[t["id"]], ratings[t["id"]], quality[t["id"]] = g, (a, d), q
+            domestic_name[t["id"]] = nm
     log.info("UEFA model: %d games, home adv %.2f, league strength %s", len(rows), p[1],
              {g: round(off_att[g] - off_def[g], 2) for g in groups if not g.startswith("XX")})
-    return UefaModel(float(p[0]), float(p[1]), off_att, off_def, ratings, team_league, quality,
-                     dict(country_of))
+    um = UefaModel(float(p[0]), float(p[1]), off_att, off_def, ratings, team_league, quality,
+                   dict(country_of))
+    um.domestic_name = domestic_name
+    return um
 
 
 def upcoming(matches: list[dict], um: UefaModel, days: int = 10) -> list[dict]:
@@ -231,7 +234,10 @@ def upcoming(matches: list[dict], um: UefaModel, days: int = 10) -> list[dict]:
         out.append({"kickoff": ko, "home": h.get("shortName") or h.get("name"),
                     "away": a.get("shortName") or a.get("name"), "xg": eg, "stage": stage,
                     "quality": min(um.quality.get(h["id"], 0.3), um.quality.get(a["id"], 0.3)),
-                    "home_country": um.country.get(h["id"], ""), "away_country": um.country.get(a["id"], "")})
+                    "home_country": um.country.get(h["id"], ""), "away_country": um.country.get(a["id"], ""),
+                    # (league, domestic name) so scorer lists from the domestic leagues can be used
+                    "home_key": (um.team_league[h["id"]], getattr(um, "domestic_name", {}).get(h["id"])),
+                    "away_key": (um.team_league[a["id"]], getattr(um, "domestic_name", {}).get(a["id"]))})
     return out
 
 

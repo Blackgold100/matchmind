@@ -11,6 +11,9 @@ Football predictions for you and your friends: a website and a Telegram bot, run
 | **Safest Acca**: the most likely leg in each game that still pays 1.10+ (80%+ each), 3–8 legs | **Safest Acca** | `/safest`, `/safest 3` |
 | **Rollover**: the safest 2–4 game slip with total odds of 1.30–1.50, found by testing every combination of today's safe picks (each 80%+), plus two backups on different games | **Rollover** | `/rollover` |
 | **UEFA Picks**: Champions League games rated across leagues (league strength learned from three seasons of European results) | **UEFA Picks** | `/uefa` |
+| **Win combo**: 2–4 straight wins (no draws or goals markets) at total odds 2.00–4.00, most likely combination first | **Combos & scorers** | `/combos` |
+| **Goalscorer combo**: 2–3 anytime scorers from different games at total odds 2.50–6.00, plus bet builders (team wins and its top scorer scores) | **Combos & scorers** | `/combos`, `/scorers` |
+| **Results**: every slip saved before kick-off and marked won only if every game lands | **Results** | `/results` |
 | **Value**: Over 2.5 bets the model rates 8%+ above the bookmaker's price | **Value** | `/value` |
 | **Track record**: every pick is logged before kick-off and marked won or lost afterwards | **Track record** | `/track` |
 | **League picker**: 38 leagues; each browser and each Telegram chat chooses its own | **My leagues** | `/leagues` |
@@ -118,6 +121,10 @@ Thresholds (70% Super Acca, 80% Safest, Rollover legs 80%+ at 1.30–1.50 total 
 | `SITE_TIMEZONE` | Vercel, optional | Default `Africa/Lagos` |
 | `VERCEL_DEPLOY_HOOK` | GitHub secret, optional | Forces a redeploy after each data update |
 | `FOOTBALL_DATA_ORG_KEY` | GitHub secret, recommended | Free key from football-data.org: fixtures days ahead for EPL, Championship, Bundesliga, Serie A, La Liga, Ligue 1, Eredivisie, Liga Portugal and Brazil |
+
+## Goalscorers
+
+`engine/matchmind/players.py` uses football-data.org's free season scorer lists. A player's chance to score = how often he plays × (1 − e^(−his share of his team's league goals × his team's expected goals)). Bet builders work this out inside the predicted score grid. Scorer picks are settled by comparing the player's season tally before and after the match (voided if his team played another league game in between). Champions League scorers are shown but kept out of combos, because league tallies can't confirm European goals. Player shots on target are not offered: no free source publishes them.
 
 ## UEFA Picks
 

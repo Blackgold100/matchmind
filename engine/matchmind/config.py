@@ -115,6 +115,12 @@ SAFE_ACCA_MIN_PROB = 0.80   # each Safest Acca leg must be at least this likely
 ROLLOVER_MIN_PROB = 0.80    # each leg of a rollover slip must be at least this likely
 ROLLOVER_ODDS = (1.30, 1.50)  # a rollover slip's combined odds must land in this range
 ROLLOVER_LEGS = (2, 4)        # and use this many legs
+WIN_COMBO_MIN_PROB = 0.55     # straight-win legs
+WIN_COMBO_ODDS = (2.00, 4.00)
+WIN_COMBO_LEGS = (2, 4)
+SCORER_MIN_PROB = 0.35        # anytime-scorer legs
+SCORER_COMBO_ODDS = (2.50, 6.00)
+SCORER_COMBO_LEGS = (2, 3)
 VALUE_MIN_EDGE = 0.08       # model chance x odds - 1 must be at least 8%
 VALUE_MIN_PROB = 0.25       # ignore long-shot "value" below this chance
 # Markets the value finder uses. In the walk-forward test only Over 2.5 roughly broke

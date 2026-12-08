@@ -118,9 +118,17 @@ app.get('/value', (req, res) => {
   res.render('value', { title: 'Value', bets: picks.valueBets(picks.upcoming(req.leagues, 4)) });
 });
 
-app.get('/track-record', (req, res) => {
-  res.render('track', { title: 'Track record', track: data.track(), bt: data.backtest() });
+app.get('/combos', (req, res) => {
+  const todays = picks.today(req.leagues);
+  const soon = picks.upcoming(req.leagues, 3);
+  res.render('combos', { title: 'Combos & scorers', win: picks.winCombo(todays), scorer: picks.scorerCombo(todays),
+    builders: picks.topBuilders(soon), scorers: picks.topScorers(soon), day: (todays[0] || {}).local_day || '' });
 });
+
+app.get('/results', (req, res) => {
+  res.render('results', { title: 'Results', results: data.results(), track: data.track(), bt: data.backtest() });
+});
+app.get('/track-record', (req, res) => res.redirect(301, '/results'));
 
 app.get('/leagues', (req, res) => {
   const q = String(req.query.q || '').toLowerCase();

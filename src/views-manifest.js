@@ -8,6 +8,7 @@ try {
   found = [
     fs.readFileSync(path.join(__dirname, '..', 'views', 'admin-telegram.ejs')).length,
     fs.readFileSync(path.join(__dirname, '..', 'views', 'bot.ejs')).length,
+    fs.readFileSync(path.join(__dirname, '..', 'views', 'combos.ejs')).length,
     fs.readFileSync(path.join(__dirname, '..', 'views', 'error.ejs')).length,
     fs.readFileSync(path.join(__dirname, '..', 'views', 'fixtures.ejs')).length,
     fs.readFileSync(path.join(__dirname, '..', 'views', 'guide.ejs')).length,
@@ -19,10 +20,10 @@ try {
     fs.readFileSync(path.join(__dirname, '..', 'views', 'partials', 'head.ejs')).length,
     fs.readFileSync(path.join(__dirname, '..', 'views', 'partials', 'pickline.ejs')).length,
     fs.readFileSync(path.join(__dirname, '..', 'views', 'partials', 'teamline.ejs')).length,
+    fs.readFileSync(path.join(__dirname, '..', 'views', 'results.ejs')).length,
     fs.readFileSync(path.join(__dirname, '..', 'views', 'rollover.ejs')).length,
     fs.readFileSync(path.join(__dirname, '..', 'views', 'safest.ejs')).length,
     fs.readFileSync(path.join(__dirname, '..', 'views', 'super.ejs')).length,
-    fs.readFileSync(path.join(__dirname, '..', 'views', 'track.ejs')).length,
     fs.readFileSync(path.join(__dirname, '..', 'views', 'uefa.ejs')).length,
     fs.readFileSync(path.join(__dirname, '..', 'views', 'value.ejs')).length,
   ].length;

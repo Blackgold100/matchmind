@@ -44,18 +44,33 @@ def _read(name: str, default):
     return default
 
 
+LEG_KEYS = ("match_id", "league", "home", "away", "kickoff", "market", "short", "prob", "odds",
+            "odds_real", "label")
+SCORER_KEYS = ("player_id", "player", "team", "side", "goals_before", "scorer_league", "scorer_team")
+
+
+def _leg_key(list_name: str, leg: dict) -> str:
+    return f"{list_name}|{leg['match_id']}|{leg['market']}"
+
+
 def _log_legs(log_rows: dict, list_name: str, legs: list[dict]) -> None:
     now = datetime.now(timezone.utc).isoformat()
     for leg in legs:
-        key = f"{list_name}|{leg['match_id']}|{leg['market']}"
+        key = _leg_key(list_name, leg)
         if key not in log_rows:
             log_rows[key] = {"list": list_name, "created": now, "result": None, "score": None,
-                             **{k: leg[k] for k in ("match_id", "league", "home", "away", "kickoff",
-                                                     "market", "short", "prob", "odds", "odds_real")}}
+                             **{k: leg.get(k) for k in LEG_KEYS + SCORER_KEYS if k in leg}}
 
 
-def _settle(log_rows: dict, results: pd.DataFrame) -> int:
-    cutoff = datetime.now(timezone.utc) - timedelta(hours=3)
+def _team_games(results: pd.DataFrame, league: str, team: str, after, before) -> int:
+    df = results[(results["league"] == league) & ((results["home"] == team) | (results["away"] == team))]
+    return int(((df["kickoff"] > after) & (df["kickoff"] <= before)).sum())
+
+
+def _settle(log_rows: dict, results: pd.DataFrame, tally: dict[int, int]) -> int:
+    """Mark legs won/lost. Scorer legs use the player's season tally before and after."""
+    now = datetime.now(timezone.utc)
+    cutoff = now - timedelta(hours=3)
     n = 0
     for row in log_rows.values():
         if row["result"] is not None:
@@ -67,18 +82,108 @@ def _settle(log_rows: dict, results: pd.DataFrame) -> int:
                     & (results["away"] == row["away"])
                     & ((results["kickoff"] - ko).abs() <= pd.Timedelta(days=2))]
         if m.empty:
+            if (now - ko.to_pydatetime()).days > 7:
+                row["result"] = "void"  # result never arrived (postponed?)
+                n += 1
             continue
         hg, ag = float(m.iloc[0]["hg"]), float(m.iloc[0]["ag"])
-        row["result"] = bool(outcome(row["market"], hg, ag))
         row["score"] = f"{int(hg)}-{int(ag)}"
+        market = row["market"]
+        if market.startswith(("SC:", "BB:")):
+            team_won = (hg > ag) if row.get("side") == "home" else (ag > hg)
+            team_goals = hg if row.get("side") == "home" else ag
+            if market.startswith("BB:") and not team_won:
+                row["result"] = False
+            elif team_goals == 0:
+                row["result"] = False  # his team didn't score, so neither did he
+            else:
+                pid = row.get("player_id")
+                now_goals = tally.get(pid)
+                # Scorer tallies count league goals only, so a European goal never shows up.
+                if row["league"] == "CL":
+                    row["result"] = "void"
+                    n += 1
+                    continue
+                games = _team_games(results, row["league"], row["team"],
+                                    pd.Timestamp(row["created"]), pd.Timestamp(now))
+                if now_goals is None or not tally:
+                    if (now - ko.to_pydatetime()).days > 7:
+                        row["result"] = "void"
+                    else:
+                        continue
+                elif now_goals > (row.get("goals_before") or 0) and games == 1:
+                    row["result"] = True
+                elif now_goals == (row.get("goals_before") or 0):
+                    row["result"] = False
+                else:
+                    row["result"] = "void"  # scored, but his team also played another game since
+        else:
+            row["result"] = bool(outcome(market, hg, ag))
         n += 1
     return n
 
 
+def _log_slip(slips: dict, name: str, acca: dict, leg_list: str) -> None:
+    """One slip per kind per day (the first one shown that day is the one that counts)."""
+    legs = acca.get("legs") or []
+    if not legs:
+        return
+    day = min(pd.Timestamp(l["kickoff"]) for l in legs).tz_convert(config.TIMEZONE).strftime("%Y-%m-%d")
+    key = f"{name}|{day}"
+    if key in slips:
+        return
+    slips[key] = {"name": name, "day": day, "created": datetime.now(timezone.utc).isoformat(),
+                  "legs": [_leg_key(leg_list, l) for l in legs], "odds": acca["combined_odds"],
+                  "prob": acca["combined_prob"], "all_odds_real": acca["all_odds_real"], "result": None}
+
+
+def _settle_slips(slips: dict, rows: dict) -> None:
+    for s in slips.values():
+        if s["result"] is not None:
+            continue
+        results = [rows.get(k, {}).get("result") for k in s["legs"]]
+        if any(r is False for r in results):
+            s["result"] = False
+        elif all(r is True for r in results):
+            s["result"] = True
+        elif all(r is not None for r in results):
+            s["result"] = "void"
+
+
+def _results(slips: dict, rows: dict) -> dict:
+    ordered = sorted(slips.values(), key=lambda s: (s["day"], s["name"]), reverse=True)
+    summary = {}
+    for s in ordered:
+        if s["result"] not in (True, False):
+            continue
+        t = summary.setdefault(s["name"], {"slips": 0, "won": 0, "profit": 0.0, "expected": 0.0})
+        t["slips"] += 1
+        t["won"] += int(s["result"])
+        t["profit"] += (s["odds"] - 1) if s["result"] else -1
+        t["expected"] += s["prob"]
+    for t in summary.values():
+        t["hit_rate"] = round(t["won"] / t["slips"], 3)
+        t["expected"] = round(t["expected"] / t["slips"], 3)
+        t["profit_per_1000"] = int(round(t.pop("profit") / t["slips"] * 1000))
+    recent = []
+    for s in ordered[:120]:
+        legs = []
+        for k in s["legs"]:
+            r = rows.get(k)
+            if r:
+                legs.append({k2: r.get(k2) for k2 in ("home", "away", "market", "short", "label", "prob",
+                                                       "odds", "odds_real", "result", "score", "player",
+                                                       "kickoff", "league")})
+        recent.append({**{k: s[k] for k in ("name", "day", "odds", "prob", "all_odds_real", "result")},
+                       "legs": legs})
+    return {"summary": summary, "slips": recent}
+
+
 def _track(log_rows: dict) -> dict:
-    settled = [r for r in log_rows.values() if r["result"] is not None]
+    settled = [r for r in log_rows.values() if r["result"] in (True, False)]
     lists = {}
-    for name in ("best", "super_acca", "safest", "rollover", "value"):
+    for name in ("best", "super_acca", "safest", "rollover", "value", "win_combo", "scorer_combo",
+                 "builder", "uefa_acca"):
         rows = [r for r in settled if r["list"] == name]
         if not rows:
             continue
@@ -127,9 +232,35 @@ def run() -> None:
     _log_legs(rows, "safest", picks.safest_acca(default)["legs"])
     ro = picks.rollover(engine.today(config.DEFAULT_LEAGUES))["slips"]
     _log_legs(rows, "rollover", ro[0]["legs"] if ro else [])
+    todays = engine.today(config.DEFAULT_LEAGUES)
+    wc = picks.win_combo(todays)["slips"]
+    sc = picks.scorer_combo(todays)["slips"]
+    _log_legs(rows, "win_combo", wc[0]["legs"] if wc else [])
+    _log_legs(rows, "scorer_combo", sc[0]["legs"] if sc else [])
+    _log_legs(rows, "builder", picks.top_builders(todays, 3))
+    uefa_acca = picks._acca(sorted((p.best_pick for p in engine.upcoming(["CL"], days=3)
+                                    if p.best_pick and p.quality >= 0.4), key=lambda l: -l["prob"])[:4],
+                            "UEFA Acca")
+    _log_legs(rows, "uefa_acca", uefa_acca["legs"])
     settle_from = pd.concat([engine.results, engine.uefa_results], ignore_index=True) \
         if not engine.uefa_results.empty else engine.results
-    settled = _settle(rows, settle_from)
+    settled = _settle(rows, settle_from, engine.scorer_tally)
+
+    # Whole slips: won only if every leg won.
+    slips = {f"{x['name']}|{x['day']}": x for x in _read("slips_log.json", [])}
+    sa = picks.super_acca(default)
+    _log_slip(slips, "Super Acca", sa, "super_acca")
+    _log_slip(slips, "Safest Acca", picks.safest_acca(default), "safest")
+    if ro:
+        _log_slip(slips, "Rollover", ro[0], "rollover")
+    if wc:
+        _log_slip(slips, "Win combo", wc[0], "win_combo")
+    if sc:
+        _log_slip(slips, "Scorer combo", sc[0], "scorer_combo")
+    _log_slip(slips, "UEFA Acca", uefa_acca, "uefa_acca")
+    _settle_slips(slips, rows)
+    _write("slips_log.json", sorted(slips.values(), key=lambda x: x["day"], reverse=True)[:2000])
+    _write("results.json", _results(slips, rows))
     ordered = sorted(rows.values(), key=lambda r: r["kickoff"], reverse=True)
     pending = [r for r in ordered if r["result"] is None]
     done = [r for r in ordered if r["result"] is not None][:KEEP_SETTLED]
@@ -144,6 +275,10 @@ def run() -> None:
         "updated_at": datetime.now(timezone.utc).isoformat(),
         "upcoming": len(out), "models": len(engine.models), "settled_this_run": settled,
         "source": "football-data.co.uk", "timezone": config.TIMEZONE,
+        "combos": {"win": {"odds": list(config.WIN_COMBO_ODDS), "legs": list(config.WIN_COMBO_LEGS),
+                           "min_prob": config.WIN_COMBO_MIN_PROB},
+                   "scorer": {"odds": list(config.SCORER_COMBO_ODDS), "legs": list(config.SCORER_COMBO_LEGS),
+                              "min_prob": config.SCORER_MIN_PROB}},
         "thresholds": {"super_acca": config.SUPER_ACCA_MIN_PROB, "safest": config.SAFE_ACCA_MIN_PROB,
                        "rollover": config.ROLLOVER_MIN_PROB,
                        "rollover_odds": list(config.ROLLOVER_ODDS), "rollover_legs": list(config.ROLLOVER_LEGS), "value_edge": config.VALUE_MIN_EDGE,
