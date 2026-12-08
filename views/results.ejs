@@ -4,6 +4,17 @@
    const mark = function (r) { return r === true ? '✅' : r === false ? '❌' : r === 'void' ? '➖' : '⏳'; }; %>
 <div class="page-head"><h1>Results</h1><p class="muted">Every slip is saved before kick-off (the first one shown each day) and marked won only if every game in it lands. Nothing is edited afterwards.</p></div>
 
+<% const live = (results.slips || []).filter(function (s) { return s.result === null && s.progress && (s.progress.won + s.progress.lost + s.progress.void) > 0; });
+   const waiting = (results.slips || []).filter(function (s) { return s.result === null && s.progress && (s.progress.won + s.progress.lost + s.progress.void) === 0; }); %>
+<% if (live.length || waiting.length) { %>
+<div class="card"><h3>In progress</h3>
+<p class="muted">Updated as each game ends (about every 2 hours in the afternoon and evening). A slip is marked won once every game has landed, and lost as soon as one fails.</p>
+<% live.concat(waiting).forEach(function (s) { const pr = s.progress; %>
+<div class="progress-row"><b><%= s.name %></b> · <%= s.day %> · odds <%= s.odds.toFixed(2) %><%= s.all_odds_real ? '' : '*' %>
+  <span class="progress-legs"><% s.legs.forEach(function (l) { %><%= mark(l.result) %><% }) %></span>
+  <span class="sub"><%= pr.won %> won · <%= pr.to_play %> still to play<%= pr.void ? ' · ' + pr.void + ' void' : '' %></span></div>
+<% }) %></div>
+<% } %>
 <div class="card"><h3>How the slips did</h3>
 <% if (!Object.keys(sum).length) { %><p class="empty">No slips settled yet. Results appear here a day or two after each match day.</p><% } else { %>
 <table class="tr"><tr><th>Slip</th><th>Won</th><th>Hit rate</th><th>Expected</th><th>Profit per ₦1,000</th></tr>
@@ -15,7 +26,7 @@
 <% if (!(results.slips || []).length) { %><p class="empty">No slips saved yet.</p><% } %>
 <% (results.slips || []).forEach(function (s) { %>
 <details class="slip">
-  <summary><span class="slip-mark"><%= mark(s.result) %></span> <b><%= s.name %></b> · <%= s.day %> · <%= s.legs.length %> games · odds <%= s.odds.toFixed(2) %><%= s.all_odds_real ? '' : '*' %> · chance <%= pct(s.prob) %></summary>
+  <summary><span class="slip-mark"><%= mark(s.result) %></span> <b><%= s.name %></b> · <%= s.day %> · <% if (s.progress && s.result === null) { %><%= s.progress.won %>/<%= s.legs.length %> landed so far<% } else { %><%= s.legs.length %> games<% } %> · odds <%= s.odds.toFixed(2) %><%= s.all_odds_real ? '' : '*' %> · chance <%= pct(s.prob) %></summary>
   <table class="tr">
   <% s.legs.forEach(function (l) { %><tr><td><%= mark(l.result) %></td><td><%= l.home %> v <%= l.away %></td><td><%= plain(l) %></td><td><%= pct(l.prob) %></td><td><%= l.score || '–' %></td></tr><% }) %>
   </table>

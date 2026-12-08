@@ -70,7 +70,8 @@ def _team_games(results: pd.DataFrame, league: str, team: str, after, before) ->
 def _settle(log_rows: dict, results: pd.DataFrame, tally: dict[int, int]) -> int:
     """Mark legs won/lost. Scorer legs use the player's season tally before and after."""
     now = datetime.now(timezone.utc)
-    cutoff = now - timedelta(hours=3)
+    # Every source only lists a result once the game is finished, so a short wait is enough.
+    cutoff = now - timedelta(minutes=100)
     n = 0
     for row in log_rows.values():
         if row["result"] is not None:
@@ -174,9 +175,14 @@ def _results(slips: dict, rows: dict) -> dict:
                 legs.append({k2: r.get(k2) for k2 in ("home", "away", "market", "short", "label", "prob",
                                                        "odds", "odds_real", "result", "score", "player",
                                                        "kickoff", "league")})
+        won = sum(1 for l in legs if l["result"] is True)
+        lost = sum(1 for l in legs if l["result"] is False)
+        void = sum(1 for l in legs if l["result"] == "void")
         recent.append({**{k: s[k] for k in ("name", "day", "odds", "prob", "all_odds_real", "result")},
-                       "legs": legs})
-    return {"summary": summary, "slips": recent}
+                       "legs": legs, "progress": {"won": won, "lost": lost, "void": void,
+                                                  "to_play": len(legs) - won - lost - void}})
+    return {"summary": summary, "slips": recent,
+            "updated_at": datetime.now(timezone.utc).isoformat()}
 
 
 def _track(log_rows: dict) -> dict:
@@ -242,8 +248,10 @@ def run() -> None:
                                     if p.best_pick and p.quality >= 0.4), key=lambda l: -l["prob"])[:4],
                             "UEFA Acca")
     _log_legs(rows, "uefa_acca", uefa_acca["legs"])
-    settle_from = pd.concat([engine.results, engine.uefa_results], ignore_index=True) \
-        if not engine.uefa_results.empty else engine.results
+    # Results from all sources: football-data.co.uk, plus football-data.org's same-day
+    # league and Champions League results so slips update within hours of full time.
+    settle_from = pd.concat([f for f in (engine.results, engine.recent_results, engine.uefa_results)
+                             if not f.empty], ignore_index=True)
     settled = _settle(rows, settle_from, engine.scorer_tally)
 
     # Whole slips: won only if every leg won.

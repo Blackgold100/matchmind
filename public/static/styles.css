@@ -136,3 +136,7 @@ table.tr th { color: var(--muted); font-weight: 600; font-size: 12.5px; }
 .slip summary { cursor: pointer; }
 .slip table { margin-top: 8px; }
 .slip-mark { font-size: 16px; }
+
+.progress-row { padding: 9px 0; border-top: 1px solid var(--line); display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; }
+.card h3 + p + .progress-row { border-top: 0; }
+.progress-legs { letter-spacing: 2px; }

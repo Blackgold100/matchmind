@@ -124,6 +124,7 @@ class Engine:
         self.results = pd.DataFrame(columns=data.COLUMNS)
         self.uefa_results = pd.DataFrame()
         self.scorer_tally: dict[int, int] = {}   # player id -> league goals now
+        self.recent_results = pd.DataFrame()     # football-data.org results, for quick settling
         self.predictions: list[Prediction] = []
         self.updated_at: datetime | None = None
         self._lock = threading.Lock()
@@ -137,8 +138,9 @@ class Engine:
         # Fill in games football-data.co.uk hasn't published yet (needs FOOTBALL_DATA_ORG_KEY).
         recent = results[results["kickoff"] > results["kickoff"].max() - pd.Timedelta(days=200)]
         known = {lg: sorted(set(g["home"]) | set(g["away"])) for lg, g in recent.groupby("league")}
-        fixtures = fdorg.merge(fixtures, fdorg.load_fixtures(
-            {lg: t for lg, t in known.items() if lg in leagues}))
+        fdorg_known = {lg: t for lg, t in known.items() if lg in leagues}
+        fixtures = fdorg.merge(fixtures, fdorg.load_fixtures(fdorg_known))
+        recent_results = fdorg.load_recent_results(fdorg_known)
         scorer_model = None
         try:
             lists = players.fetch_scorers({lg: t for lg, t in known.items() if lg in leagues})
@@ -164,6 +166,7 @@ class Engine:
             self.results, self.models, self.predictions = results, models, preds
             self.uefa_results = uefa_results
             self.scorer_tally = tally
+            self.recent_results = recent_results
             self.updated_at = datetime.now(timezone.utc)
         log.info("Ready: %d models, %d upcoming predictions", len(models), len(preds))
 

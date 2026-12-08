@@ -228,7 +228,11 @@ const commands = {
     const mark = (x) => (x === true ? '✅' : x === false ? '❌' : x === 'void' ? '➖' : '⏳');
     const recent = (r.slips || []).slice(0, 6);
     if (recent.length) lines.push('\n<b>Latest slips</b>');
-    for (const s of recent) lines.push(`${mark(s.result)} ${esc(s.name)} · ${s.day} · odds ${s.odds.toFixed(2)} · ${s.legs.map((l) => mark(l.result)).join('')}`);
+    for (const s of recent) {
+      const pr = s.progress;
+      const status = s.result === null && pr ? ` · ${pr.won}/${s.legs.length} landed, ${pr.to_play} to play` : '';
+      lines.push(`${mark(s.result)} ${esc(s.name)} · ${s.day} · odds ${s.odds.toFixed(2)} · ${s.legs.map((l) => mark(l.result)).join('')}${status}`);
+    }
     if (process.env.PUBLIC_URL) lines.push(`\nFull list: ${process.env.PUBLIC_URL}/results`);
     await send(ctx.chatId, lines.join('\n'));
   },

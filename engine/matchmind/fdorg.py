@@ -139,6 +139,47 @@ def load_fixtures(known_teams: dict[str, list[str]], days: int = 10) -> pd.DataF
     return df[COLUMNS]
 
 
+def load_recent_results(known_teams: dict[str, list[str]], days: int = 4) -> pd.DataFrame:
+    """Finished league games from the last few days, so picks settle within hours.
+
+    football-data.co.uk adds results only a couple of times a week; football-data.org
+    has them shortly after full time for the leagues its free plan covers.
+    """
+    key = os.getenv("FOOTBALL_DATA_ORG_KEY", "").strip()
+    if not key:
+        return pd.DataFrame(columns=COLUMNS)
+    today = datetime.now(timezone.utc).date()
+    params = {"competitions": ",".join(COMPETITIONS), "status": "FINISHED",
+              "dateFrom": (today - timedelta(days=days)).isoformat(), "dateTo": today.isoformat()}
+    try:
+        resp = httpx.get(API, params=params, headers={"X-Auth-Token": key}, timeout=30)
+        resp.raise_for_status()
+        matches = resp.json().get("matches", [])
+    except (httpx.HTTPError, ValueError) as exc:
+        log.warning("football-data.org results request failed: %s", exc)
+        return pd.DataFrame(columns=COLUMNS)
+    rows = []
+    for m in matches:
+        league = COMPETITIONS.get(m.get("competition", {}).get("code"))
+        ft = (m.get("score") or {}).get("fullTime") or {}
+        if not league or ft.get("home") is None:
+            continue
+        home = match_team(m["homeTeam"], known_teams.get(league, []))
+        away = match_team(m["awayTeam"], known_teams.get(league, []))
+        if home and away:
+            rows.append({"league": league, "season": "", "kickoff": pd.Timestamp(m["utcDate"]),
+                         "home": home, "away": away, "hg": float(ft["home"]), "ag": float(ft["away"])})
+    if not rows:
+        return pd.DataFrame(columns=COLUMNS)
+    df = pd.DataFrame(rows)
+    for col in COLUMNS:
+        if col not in df.columns:
+            df[col] = np.nan
+    df["kickoff"] = pd.to_datetime(df["kickoff"], utc=True)
+    log.info("football-data.org: %d recent results", len(df))
+    return df[COLUMNS]
+
+
 def merge(primary: pd.DataFrame, extra: pd.DataFrame) -> pd.DataFrame:
     """Add football-data.org games that football-data.co.uk doesn't list yet."""
     if extra.empty:

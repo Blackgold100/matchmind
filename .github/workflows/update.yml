@@ -4,10 +4,11 @@ name: Update predictions
 
 on:
   schedule:
-    # 05:30 and 16:30 UTC every day (06:30 and 17:30 Lagos). football-data.co.uk adds
-    # weekend fixtures on Friday afternoon and midweek fixtures on Tuesday afternoon.
+    # 06:30 Lagos for the day's picks, then every 2 hours from 14:15 to 00:15 Lagos so
+    # results land soon after games end and slips update as each game finishes.
+    # football-data.co.uk adds weekend fixtures on Friday and midweek fixtures on Tuesday.
     - cron: "30 5 * * *"
-    - cron: "30 16 * * *"
+    - cron: "15 13-23/2 * * *"
   workflow_dispatch: {}   # lets you run it by hand: Actions → Update predictions → Run workflow
 
 permissions:
