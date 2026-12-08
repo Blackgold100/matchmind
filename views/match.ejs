@@ -1,28 +1,32 @@
 <%- include('partials/head') %>
 <% const pr = p.probs, lg = league(p.league); %>
 <p class="crumb"><a href="/">← Fixtures</a> · <%= lg.flag %> <%= lg.name %> · <%= p.local_day %>, <%= p.local_time %></p>
-<h1 class="match-title"><%= p.home %> <span class="muted">v</span> <%= p.away %></h1>
+<h1 class="match-title"><span class="flag"><%= flag(p.home_country) %></span> <%= p.home %> <span class="muted">v</span> <%= p.away %> <span class="flag"><%= flag(p.away_country) %></span></h1>
+<% if (p.stage) { %><p class="muted"><%= lg.name %> · <%= p.stage %> · <%= p.home_country %> v <%= p.away_country %></p><% } %>
 <div class="card">
   <%- include('partials/bar', { pr: pr }) %>
   <% if (p.odds['1']) { %><p class="sub" style="margin-top:8px">Bookmaker odds: <%= p.odds['1'].toFixed(2) %> / <%= p.odds.X.toFixed(2) %> / <%= p.odds['2'].toFixed(2) %></p><% } %>
 </div>
 <% if (p.best_pick) { const b = p.best_pick; %>
 <div class="card pick-card">
-  <h3>⭐ Pick: <%= b.label %></h3>
-  <span class="pill conf-<%= b.confidence %>"><%= pct(b.prob) %> · @<%= odds(b) %> · <%= b.confidence %></span>
+  <h3>⭐ Our pick: <%= plain(b) %></h3>
+  <span class="pill conf-<%= b.confidence %>"><%= pct(b.prob) %> (<%= inTen(b.prob) %>) · <%= b.confidence %></span>
+  <p class="sub" style="margin-top:8px">On your betting site: <b><%= bookie(b) %></b> · odds @<%= odds(b) %></p>
 </div>
 <% } %>
 <% (p.value || []).forEach(function (v) { %><p class="note">💰 Value: <%= v.label %> @<%= v.odds.toFixed(2) %> — model <%= pct(v.prob) %>, edge +<%= Math.round(v.edge * 100) %>%</p><% }) %>
+<h2 class="section">Every market</h2>
+<p class="muted">Chance of each outcome. Tap the market name on your betting site to find it.</p>
 <div class="grid2">
-  <div class="kv"><span>Expected goals</span><b><%= p.xg_home.toFixed(1) %> – <%= p.xg_away.toFixed(1) %></b></div>
+  <div class="kv"><span>Expected goals (average the model expects)</span><b><%= p.xg_home.toFixed(1) %> – <%= p.xg_away.toFixed(1) %></b></div>
   <div class="kv"><span>Likely scores</span><b><%- p.top_scores.map(function (s) { return s[0] + ' <small>' + pct(s[1]) + '</small>'; }).join(', ') %></b></div>
-  <div class="kv"><span>Double chance</span><b>1X <%= pct(pr['1X']) %> · X2 <%= pct(pr.X2) %> · 12 <%= pct(pr['12']) %></b></div>
-  <div class="kv"><span>At least 1 goal</span><b><%= pct(pr['O0.5']) %></b></div>
-  <div class="kv"><span>Over 1.5 / 2.5 / 3.5</span><b><%= pct(pr['O1.5']) %> / <%= pct(pr['O2.5']) %> / <%= pct(pr['O3.5']) %></b></div>
-  <div class="kv"><span>Under 2.5 / 3.5</span><b><%= pct(pr['U2.5']) %> / <%= pct(pr['U3.5']) %></b></div>
-  <div class="kv"><span>Both teams score (GG)</span><b><%= pct(pr.BTTS) %></b></div>
-  <div class="kv"><span>Home / away team scores</span><b><%= pct(pr['H0.5']) %> / <%= pct(pr['A0.5']) %></b></div>
-  <div class="kv"><span>Form (last 5)</span><b><%= p.form_home || '–' %> · <%= p.form_away || '–' %></b></div>
+  <div class="kv"><span>Double chance (1X = home win or draw, X2 = away win or draw, 12 = no draw)</span><b>1X <%= pct(pr['1X']) %> · X2 <%= pct(pr.X2) %> · 12 <%= pct(pr['12']) %></b></div>
+  <div class="kv"><span>At least 1 goal in the match (Over 0.5)</span><b><%= pct(pr['O0.5']) %></b></div>
+  <div class="kv"><span>2+ / 3+ / 4+ goals (Over 1.5 / 2.5 / 3.5)</span><b><%= pct(pr['O1.5']) %> / <%= pct(pr['O2.5']) %> / <%= pct(pr['O3.5']) %></b></div>
+  <div class="kv"><span>2 or fewer / 3 or fewer goals (Under 2.5 / 3.5)</span><b><%= pct(pr['U2.5']) %> / <%= pct(pr['U3.5']) %></b></div>
+  <div class="kv"><span>Both teams score (GG / BTTS Yes)</span><b><%= pct(pr.BTTS) %></b></div>
+  <div class="kv"><span><%= p.home %> scores / <%= p.away %> scores</span><b><%= pct(pr['H0.5']) %> / <%= pct(pr['A0.5']) %></b></div>
+  <div class="kv"><span>Form, last 5 games (W win, D draw, L loss)</span><b><%= p.form_home || '–' %> · <%= p.form_away || '–' %></b></div>
   <div class="kv"><span>Data quality</span><b><%= p.quality_label %></b></div>
 </div>
 <%- include('partials/foot') %>

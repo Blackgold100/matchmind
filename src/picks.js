@@ -31,7 +31,7 @@ function price(p, mk) {
 function leg(p, mk) {
   const { odds, real } = price(p, mk);
   return { match_id: p.id, league: p.league, home: p.home, away: p.away, kickoff: p.kickoff,
-    local_day: p.local_day, local_time: p.local_time, market: mk, label: MARKETS[mk][1],
+    local_day: p.local_day, local_time: p.local_time, home_country: p.home_country, away_country: p.away_country, market: mk, label: MARKETS[mk][1],
     short: MARKETS[mk][0], prob: p.probs[mk], odds, odds_real: real };
 }
 
@@ -106,14 +106,46 @@ function safestAcca(preds, size = 5, minOdds = 1.1) {
   return combine(legs, 'Safest Acca', legs.length === size ? '' : `Only ${legs.length} leg(s) reached ${Math.round(min * 100)}%+.`);
 }
 
-function rollover(preds, n = 6) {
-  const min = thresholds().rollover;
-  const cands = preds.filter((p) => p.quality >= 0.4 && (p.probs['O0.5'] || 0) >= min)
-    .sort((a, b) => (b.probs['O0.5'] - a.probs['O0.5']) || ((b.xg_home + b.xg_away) - (a.xg_home + a.xg_away)));
-  const singles = cands.slice(0, n).map((p) => leg(p, 'O0.5'));
+const ROLLOVER_MARKETS = ['O0.5', 'O1.5', '1X', 'X2', 'H0.5', 'A0.5', 'U3.5', '12', '1', '2'];
+
+// Best 2-4 leg slip with combined odds 1.30-1.50, ranked by the chance every leg wins.
+// Mirrors rollover() in engine/matchmind/picks.py.
+function rollover(preds, options = 3) {
+  const t = data.meta().thresholds || {};
+  const [lo, hi] = t.rollover_odds || [1.3, 1.5];
+  const [minLegs, maxLegs] = t.rollover_legs || [2, 4];
+  const minProb = t.rollover ?? 0.8;
+  let perMatch = [];
+  for (const p of preds) {
+    if (p.quality < 0.4) continue;
+    const legs = ROLLOVER_MARKETS.filter((m) => (p.probs[m] || 0) >= minProb && price(p, m).odds > 1)
+      .map((m) => leg(p, m)).sort((a, b) => b.prob - a.prob).slice(0, 3);
+    if (legs.length) perMatch.push(legs);
+  }
+  perMatch = perMatch.sort((a, b) => b[0].prob - a[0].prob).slice(0, 14);
+  const slips = [];
+  const pick = (start, chosen) => {
+    if (chosen.length >= minLegs) {
+      const odds = chosen.reduce((x, l) => x * l.odds, 1);
+      if (odds >= lo && odds <= hi) slips.push({ prob: chosen.reduce((x, l) => x * l.prob, 1), odds, legs: chosen });
+    }
+    if (chosen.length === maxLegs) return;
+    for (let i = start; i < perMatch.length; i++) for (const l of perMatch[i]) pick(i + 1, [...chosen, l]);
+  };
+  pick(0, []);
+  slips.sort((a, b) => (b.prob - a.prob) || (a.legs.length - b.legs.length));
+  const chosen = [];
+  const used = new Set();
+  for (const s of slips) {
+    const ids = s.legs.map((l) => l.match_id);
+    if (chosen.length && ids.some((id) => used.has(id))) continue;
+    chosen.push(combine(s.legs, `Rollover option ${chosen.length + 1}`));
+    ids.forEach((id) => used.add(id));
+    if (chosen.length === options) break;
+  }
   const survival = {};
-  if (singles.length) for (const d of [3, 5, 7, 10, 14]) survival[d] = Math.pow(singles[0].prob, d);
-  return { singles, double: singles.length >= 2 ? combine(singles.slice(0, 2), 'Rollover double') : null, survival };
+  if (chosen.length) for (const d of [3, 5, 7, 10, 14]) survival[d] = Math.pow(chosen[0].combined_prob, d);
+  return { slips: chosen, survival, odds_range: [lo, hi], legs_range: [minLegs, maxLegs] };
 }
 
 function accaOfDay(preds, size = 4) {
@@ -136,5 +168,51 @@ function validLeagues(codes) {
   return (codes || []).filter((c) => known.has(c));
 }
 
-module.exports = { MARKETS, TZ, upcoming, today, findMatch, superAcca, safestAcca, rollover, accaOfDay,
+// Plain-English description of a pick, with team names.
+function plain(l) {
+  const h = l.home, a = l.away;
+  return ({
+    '1': `${h} to win`, '2': `${a} to win`, X: 'Draw',
+    '1X': `${h} win or draw`, X2: `${a} win or draw`, '12': 'Either team wins (no draw)',
+    'O0.5': 'At least 1 goal in the match', 'O1.5': '2 or more goals', 'O2.5': '3 or more goals',
+    'O3.5': '4 or more goals', 'U1.5': '1 goal or none', 'U2.5': '2 goals or fewer', 'U3.5': '3 goals or fewer',
+    BTTS: 'Both teams score', NG: 'At least one team fails to score',
+    'H0.5': `${h} score at least once`, 'A0.5': `${a} score at least once`,
+  })[l.market] || l.label;
+}
+// What to look for on a betting site.
+const BOOKIE = {
+  '1': 'Match result: 1 (home)', '2': 'Match result: 2 (away)', X: 'Match result: X (draw)',
+  '1X': 'Double chance: 1X', X2: 'Double chance: X2', '12': 'Double chance: 12',
+  'O0.5': 'Total goals: Over 0.5', 'O1.5': 'Total goals: Over 1.5', 'O2.5': 'Total goals: Over 2.5',
+  'O3.5': 'Total goals: Over 3.5', 'U1.5': 'Total goals: Under 1.5', 'U2.5': 'Total goals: Under 2.5',
+  'U3.5': 'Total goals: Under 3.5', BTTS: 'Both teams to score: Yes (GG)', NG: 'Both teams to score: No (NG)',
+  'H0.5': 'Home team total goals: Over 0.5', 'A0.5': 'Away team total goals: Over 0.5',
+};
+const bookie = (l) => BOOKIE[l.market] || l.short;
+// "about 8 in 10"
+function inTen(p) {
+  if (p >= 0.945) return `about ${Math.min(19, Math.round(p * 20))} in 20`;
+  return `about ${Math.max(1, Math.min(9, Math.round(p * 10)))} in 10`;
+}
+
+const FLAGS = {
+  England: '\u{1F3F4}\u{E0067}\u{E0062}\u{E0065}\u{E006E}\u{E0067}\u{E007F}',
+  Scotland: '\u{1F3F4}\u{E0067}\u{E0062}\u{E0073}\u{E0063}\u{E0074}\u{E007F}',
+  Wales: '\u{1F3F4}\u{E0067}\u{E0062}\u{E0077}\u{E006C}\u{E0073}\u{E007F}',
+  Europe: '🇪🇺',
+};
+const ISO = { Germany: 'DE', Italy: 'IT', Spain: 'ES', France: 'FR', Netherlands: 'NL', Belgium: 'BE', Portugal: 'PT',
+  Turkey: 'TR', Greece: 'GR', Argentina: 'AR', Austria: 'AT', Brazil: 'BR', China: 'CN', Denmark: 'DK', Finland: 'FI',
+  Ireland: 'IE', Japan: 'JP', Mexico: 'MX', Norway: 'NO', Poland: 'PL', Romania: 'RO', Russia: 'RU', Sweden: 'SE',
+  Switzerland: 'CH', USA: 'US', 'Czech Republic': 'CZ', Azerbaijan: 'AZ', Croatia: 'HR', Ukraine: 'UA', Serbia: 'RS',
+  Slovakia: 'SK', Kazakhstan: 'KZ', Cyprus: 'CY', Monaco: 'MC', Hungary: 'HU', Bulgaria: 'BG', Israel: 'IL',
+  Slovenia: 'SI', Moldova: 'MD' };
+function flag(country) {
+  if (FLAGS[country]) return FLAGS[country];
+  const iso = ISO[country];
+  return iso ? String.fromCodePoint(...[...iso].map((c) => 0x1f1e6 + c.charCodeAt(0) - 65)) : '';
+}
+
+module.exports = { plain, bookie, inTen, flag, MARKETS, TZ, upcoming, today, findMatch, superAcca, safestAcca, rollover, accaOfDay,
   valueBets, leagueInfo, defaultLeagues, validLeagues, combine, price, leg, localDate };

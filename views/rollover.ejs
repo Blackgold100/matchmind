@@ -1,16 +1,17 @@
 <%- include('partials/head') %>
 <div class="page-head"><h1>Rollover</h1>
-<p class="muted">Games most likely to have at least one goal (Over 0.5), for rollover bets. One loss ends a roll, so the maths below matters.</p></div>
-<% if (!r.singles.length) { %><p class="empty">No games at 90%+ for a goal right now.</p><% } else { %>
-<div class="card"><h3>Top singles · at least 1 goal</h3>
-<% r.singles.forEach(function (l, i) { %>
-  <a class="leg" href="/match/<%= encodeURIComponent(l.match_id) %>"><span class="n"><%= i + 1 %></span>
-  <span><span class="teams-line"><%= league(l.league).flag %> <%= l.home %> v <%= l.away %></span><span class="sub"><%= l.local_day %> <%= l.local_time %> · <%= league(l.league).name %></span></span>
-  <span class="mk">Over 0.5</span><span class="nums"><span class="pr"><%= pct(l.prob) %></span> <span class="od">@<%= odds(l) %></span></span></a>
-<% }) %></div>
-<% if (r.double) { %><%- include('partials/acca', { acca: r.double }) %><% } %>
-<div class="card"><h3>Rollover maths</h3>
-<p class="muted">Chance of no loss at <%= pct(r.singles[0].prob) %> a day. In testing, games rated 90%+ for a goal had one 95% of the time. Bank some winnings along the way.</p>
-<div class="survive"><% Object.keys(r.survival).forEach(function (d) { %><div><b><%= pct(r.survival[d]) %></b><span><%= d %> days</span></div><% }) %></div></div>
+<p class="muted">The safest slip of <%= r.legs_range[0] %>–<%= r.legs_range[1] %> games with total odds between <%= r.odds_range[0].toFixed(2) %> and <%= r.odds_range[1].toFixed(2) %>, built from today's games. We test every combination of the safest picks (each 80%+) and show the slips most likely to land.</p></div>
+<% if (!r.slips.length) { %>
+  <p class="empty">No combination of safe picks reaches <%= r.odds_range[0].toFixed(2) %>–<%= r.odds_range[1].toFixed(2) %> odds today. Try again after the next update, or follow more leagues.</p>
+<% } else { %>
+  <p class="flash">Best slip: <b><%= r.slips[0].size %> games</b>, odds <b><%= r.slips[0].combined_odds.toFixed(2) %></b>, lands <b><%= inTen(r.slips[0].combined_prob) %></b>.</p>
+  <% r.slips.forEach(function (s, i) { %>
+    <% if (i === 1) { %><h2 class="section">Other options</h2><p class="muted">Different games, in case a match is missing on your betting site.</p><% } %>
+    <%- include('partials/acca', { acca: s }) %>
+  <% }) %>
+  <div class="card"><h3>How long can a roll last?</h3>
+  <p class="muted">Chance of winning every day in a row, if each day's slip lands <%= pct(r.slips[0].combined_prob) %> of the time. At these odds a slip needs to land about 7 times in 10 just to break even, so one loss ends most rolls: take some winnings out along the way.</p>
+  <div class="survive"><% Object.keys(r.survival).forEach(function (d) { %><div><b><%= pct(r.survival[d]) %></b><span><%= d %> days</span></div><% }) %></div></div>
 <% } %>
+<p class="muted">Odds marked * are our estimates (the free data has no prices for these markets). Check the real total on your betting site; if it falls below <%= r.odds_range[0].toFixed(2) %>, use the next option.</p>
 <%- include('partials/foot') %>

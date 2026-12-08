@@ -18,7 +18,7 @@ from zoneinfo import ZoneInfo
 
 import pandas as pd
 
-from . import calibrate, config, data, fdorg, markets, model
+from . import calibrate, config, data, fdorg, markets, model, uefa
 from .backtest import blend
 
 log = logging.getLogger(__name__)
@@ -47,6 +47,9 @@ class Prediction:
     form_away: str = ""
     best_pick: dict | None = None
     value: list[dict] = field(default_factory=list)
+    stage: str = ""  # Champions League round, e.g. "League Stage"
+    home_country: str = ""
+    away_country: str = ""
 
     @property
     def local_kickoff(self) -> datetime:
@@ -65,6 +68,8 @@ class Prediction:
                 "kickoff": self.kickoff.isoformat(), "market": market,
                 "local_day": self.local_kickoff.strftime("%a %d %b"),
                 "local_time": self.local_kickoff.strftime("%H:%M"),
+                "home_country": self.home_country or config.LEAGUES[self.league].country,
+                "away_country": self.away_country or config.LEAGUES[self.league].country,
                 "label": markets.MARKETS[market][1], "short": markets.MARKETS[market][0],
                 "prob": round(self.probs[market], 4), "odds": round(odds, 2), "odds_real": real}
 
@@ -79,7 +84,9 @@ class Prediction:
             "top_scores": [(s, round(p, 4)) for s, p in self.top_scores],
             "quality": round(self.quality, 2), "quality_label": quality_label(self.quality),
             "form_home": self.form_home, "form_away": self.form_away,
-            "best_pick": self.best_pick, "value": self.value,
+            "best_pick": self.best_pick, "value": self.value, "stage": self.stage,
+            "home_country": self.home_country or config.LEAGUES[self.league].country,
+            "away_country": self.away_country or config.LEAGUES[self.league].country,
         }
 
 
@@ -111,6 +118,7 @@ class Engine:
     def __init__(self):
         self.models: dict[str, model.LeagueModel] = {}
         self.results = pd.DataFrame(columns=data.COLUMNS)
+        self.uefa_results = pd.DataFrame()
         self.predictions: list[Prediction] = []
         self.updated_at: datetime | None = None
         self._lock = threading.Lock()
@@ -132,8 +140,16 @@ class Engine:
             p = predict_row(f, models.get(f["league"]), results)
             if p:
                 preds.append(p)
+        uefa_results = pd.DataFrame()
+        if "CL" in leagues:
+            try:
+                rows, uefa_results = uefa.load(results)
+                preds += [predict_uefa(r) for r in rows]
+            except Exception:  # never let the UEFA part break the domestic picks
+                log.exception("UEFA picks failed")
         with self._lock:
             self.results, self.models, self.predictions = results, models, preds
+            self.uefa_results = uefa_results
             self.updated_at = datetime.now(timezone.utc)
         log.info("Ready: %d models, %d upcoming predictions", len(models), len(preds))
 
@@ -222,6 +238,25 @@ def predict_row(f, lm: model.LeagueModel | None, results: pd.DataFrame) -> Predi
     )
     pred.best_pick = best_pick(pred)
     pred.value = value_bets(pred)
+    return pred
+
+
+def predict_uefa(r: dict) -> Prediction:
+    """A Champions League game rated by the cross-league model (no odds in the free feed)."""
+    lam, mu = r["xg"]
+    sm = model.score_matrix(lam, mu, uefa.RHO)
+    raw = markets.market_probs(sm)
+    probs = calibrate.apply({k: raw[k] for k in GOAL_MARKETS})
+    probs.update({k: raw[k] for k in ("1", "X", "2", "1X", "X2", "12")})
+    probs = {k: min(max(v, 1 - PROB_CAP), PROB_CAP) for k, v in probs.items()}
+    ko = r["kickoff"]
+    pid = f"CL-{ko.strftime('%Y%m%d')}-{r['home']}-{r['away']}".replace(" ", "_")
+    pred = Prediction(id=pid, league="CL", kickoff=ko.to_pydatetime(), home=r["home"], away=r["away"],
+                      xg_home=lam, xg_away=mu, probs=probs, odds={}, top_scores=markets.top_scores(sm),
+                      quality=r["quality"], stage=r.get("stage", ""),
+                      home_country=r.get("home_country", ""), away_country=r.get("away_country", ""))
+    pred.best_pick = best_pick(pred)
+    pred.value = []
     return pred
 
 
@@ -315,22 +350,55 @@ def safest_acca(preds: list[Prediction], legs: int = 5, min_odds: float = 1.10) 
     return _acca(chosen, "Safest Acca", note)
 
 
-def rollover(preds: list[Prediction], n: int = 6) -> dict:
-    """Matches most likely to have at least one goal (Over 0.5), for rollover bets."""
-    cands = []
+ROLLOVER_MARKETS = ["O0.5", "O1.5", "1X", "X2", "H0.5", "A0.5", "U3.5", "12", "1", "2"]
+
+
+def rollover(preds: list[Prediction], options: int = 3) -> dict:
+    """Best 2-4 leg slip with combined odds of 1.30-1.50, most likely to win.
+
+    Every match offers its safest legs (each 80%+). All combinations of 2 to 4 legs from
+    different matches are tried; those paying 1.30-1.50 are ranked by the chance that
+    every leg wins. The top slips use different matches where possible.
+    """
+    from itertools import combinations
+
+    lo, hi = config.ROLLOVER_ODDS
+    min_legs, max_legs = config.ROLLOVER_LEGS
+    per_match = []
     for p in preds:
         if p.quality < 0.4:
             continue
-        prob = p.probs.get("O0.5", 0)
-        if prob >= config.ROLLOVER_MIN_PROB:
-            cands.append((prob, p.xg_home + p.xg_away, p.leg("O0.5")))
-    # Ties at the probability cap are broken by expected total goals.
-    singles = [c[2] for c in sorted(cands, key=lambda c: (-c[0], -c[1]))][:n]
-    double = _acca(singles[:2], "Rollover double") if len(singles) >= 2 else None
-    # Chance a rollover survives N days at the top pick's probability.
-    survive = {}
-    if singles:
-        top = singles[0]["prob"]
-        survive = {d: round(top ** d, 3) for d in (3, 5, 7, 10, 14)}
-    return {"name": "Rollover (at least 1 goal)", "singles": singles, "double": double,
-            "survival": survive}
+        legs = [p.leg(m) for m in ROLLOVER_MARKETS
+                if p.probs.get(m, 0) >= config.ROLLOVER_MIN_PROB and p.price(m)[0] > 1.0]
+        legs.sort(key=lambda l: -l["prob"])
+        if legs:
+            per_match.append(legs[:3])
+    # Keep the search small: the 14 matches with the safest top leg.
+    per_match.sort(key=lambda legs: -legs[0]["prob"])
+    per_match = per_match[:14]
+    slips = []
+    for k in range(min_legs, max_legs + 1):
+        for match_set in combinations(range(len(per_match)), k):
+            stack = [[]]
+            for mi in match_set:
+                stack = [s + [leg] for s in stack for leg in per_match[mi]]
+            for legs in stack:
+                odds = math.prod(l["odds"] for l in legs)
+                if lo <= odds <= hi:
+                    slips.append((math.prod(l["prob"] for l in legs), odds, legs))
+    slips.sort(key=lambda s: (-s[0], len(s[2])))
+    chosen, used = [], set()
+    for prob, odds, legs in slips:
+        ids = {l["match_id"] for l in legs}
+        if chosen and ids & used:
+            continue
+        chosen.append(_acca(legs, f"Rollover option {len(chosen) + 1}"))
+        used |= ids
+        if len(chosen) == options:
+            break
+    survival = {}
+    if chosen:
+        top = chosen[0]["combined_prob"]
+        survival = {d: round(top ** d, 3) for d in (3, 5, 7, 10, 14)}
+    return {"name": "Rollover", "slips": chosen, "survival": survival,
+            "odds_range": [lo, hi], "legs_range": [min_legs, max_legs]}

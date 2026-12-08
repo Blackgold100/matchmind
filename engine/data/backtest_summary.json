@@ -206,7 +206,7 @@
  },
  "picks": [
   {
-   "label": "Rollover legs (at least 1 goal, 90%+)",
+   "label": "Games rated 90%+ for at least 1 goal",
    "n": 1819,
    "won": 1719,
    "hit": 0.945,

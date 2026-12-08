@@ -31,7 +31,7 @@ def cmd_backtest() -> None:
         oneX2 = backtest.blend(raw, picks.markets.implied_probs(r), picks.MODEL_WEIGHT_1X2)
         probs = {**raw, **goal, **oneX2, "1X": oneX2["1"] + oneX2["X"], "X2": oneX2["X"] + oneX2["2"]}
         probs = {k: min(max(v, 1 - picks.PROB_CAP), picks.PROB_CAP) for k, v in probs.items()}
-        if probs["O0.5"] >= config.ROLLOVER_MIN_PROB:
+        if probs["O0.5"] >= 0.90:
             rows["rollover"].append((probs["O0.5"], backtest.outcome("O0.5", r.hg, r.ag)))
         safe = max(picks.SAFE_MARKETS, key=lambda m: probs.get(m, 0))
         if probs[safe] >= config.SAFE_ACCA_MIN_PROB:
@@ -42,7 +42,7 @@ def cmd_backtest() -> None:
             p, m = max(cands)
             if p >= config.SUPER_ACCA_MIN_PROB:
                 rows["super"].append((p, backtest.outcome(m, r.hg, r.ag)))
-    labels = {"rollover": "Rollover legs (at least 1 goal, 90%+)",
+    labels = {"rollover": "Games rated 90%+ for at least 1 goal",
               "safest": "Safest Acca legs (80%+)", "super": "Super Acca legs (70%+)"}
     summary["picks"] = [{"label": labels[k], "n": len(v), "won": int(sum(w for _, w in v)),
                          "hit": round(float(np.mean([w for _, w in v])), 3) if v else 0,

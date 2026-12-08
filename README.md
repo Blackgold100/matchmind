@@ -9,7 +9,8 @@ Football predictions for you and your friends: a website and a Telegram bot, run
 | Win/draw/loss chances, goals markets, likely scores, form and a best pick for every game | **Fixtures**, match pages | `/today`, `/match arsenal chelsea` |
 | **Super Acca**: strongest pick from each of your leagues (70%+ each), 8–10 legs, with a split into two smaller accas | **Super Acca** | `/superacca` |
 | **Safest Acca**: the most likely leg in each game that still pays 1.10+ (80%+ each), 3–8 legs | **Safest Acca** | `/safest`, `/safest 3` |
-| **Rollover**: games most likely to have at least 1 goal (90%+), plus how long a roll survives | **Rollover** | `/rollover` |
+| **Rollover**: the safest 2–4 game slip with total odds of 1.30–1.50, found by testing every combination of today's safe picks (each 80%+), plus two backups on different games | **Rollover** | `/rollover` |
+| **UEFA Picks**: Champions League games rated across leagues (league strength learned from three seasons of European results) | **UEFA Picks** | `/uefa` |
 | **Value**: Over 2.5 bets the model rates 8%+ above the bookmaker's price | **Value** | `/value` |
 | **Track record**: every pick is logged before kick-off and marked won or lost afterwards | **Track record** | `/track` |
 | **League picker**: 38 leagues; each browser and each Telegram chat chooses its own | **My leagues** | `/leagues` |
@@ -104,7 +105,7 @@ python -m matchmind export      # refresh /data now
 python -m matchmind backtest    # re-test the model and refit calibration (~5 min)
 ```
 
-Thresholds (70% Super Acca, 80% Safest, 90% Rollover, 8% value edge) are in `engine/matchmind/config.py`. If you add a page template, add it to `src/views-manifest.js` so Vercel bundles it.
+Thresholds (70% Super Acca, 80% Safest, Rollover legs 80%+ at 1.30–1.50 total odds, 8% value edge) are in `engine/matchmind/config.py`. If you add a page template, add it to `src/views-manifest.js` so Vercel bundles it.
 
 | Setting | Where | Meaning |
 | --- | --- | --- |
@@ -117,6 +118,10 @@ Thresholds (70% Super Acca, 80% Safest, 90% Rollover, 8% value edge) are in `eng
 | `SITE_TIMEZONE` | Vercel, optional | Default `Africa/Lagos` |
 | `VERCEL_DEPLOY_HOOK` | GitHub secret, optional | Forces a redeploy after each data update |
 | `FOOTBALL_DATA_ORG_KEY` | GitHub secret, recommended | Free key from football-data.org: fixtures days ahead for EPL, Championship, Bundesliga, Serie A, La Liga, Ligue 1, Eredivisie, Liga Portugal and Brazil |
+
+## UEFA Picks
+
+`engine/matchmind/uefa.py` puts teams from different leagues on one scale. Domestic ratings come from each league's model; the strength of each league is learned from Champions League results (two past seasons plus this one) and pulled toward a prior based on UEFA's country ranking. Teams from countries the free data doesn't cover are rated from European results alone and marked *limited data*. In a test on this season's 90 games (predicted using only earlier games) the favourite won 68% of the time, and the log loss was 0.83 against 1.00 for a fixed-rate baseline. The Europa and Conference Leagues need football-data.org's paid plan.
 
 ## Not built yet
 

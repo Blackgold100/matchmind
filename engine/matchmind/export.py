@@ -125,8 +125,11 @@ def run() -> None:
     _log_legs(rows, "value", [v for p in soon for v in p.value])
     _log_legs(rows, "super_acca", picks.super_acca(default)["legs"])
     _log_legs(rows, "safest", picks.safest_acca(default)["legs"])
-    _log_legs(rows, "rollover", picks.rollover(default)["singles"][:3])
-    settled = _settle(rows, engine.results)
+    ro = picks.rollover(engine.today(config.DEFAULT_LEAGUES))["slips"]
+    _log_legs(rows, "rollover", ro[0]["legs"] if ro else [])
+    settle_from = pd.concat([engine.results, engine.uefa_results], ignore_index=True) \
+        if not engine.uefa_results.empty else engine.results
+    settled = _settle(rows, settle_from)
     ordered = sorted(rows.values(), key=lambda r: r["kickoff"], reverse=True)
     pending = [r for r in ordered if r["result"] is None]
     done = [r for r in ordered if r["result"] is not None][:KEEP_SETTLED]
@@ -142,7 +145,8 @@ def run() -> None:
         "upcoming": len(out), "models": len(engine.models), "settled_this_run": settled,
         "source": "football-data.co.uk", "timezone": config.TIMEZONE,
         "thresholds": {"super_acca": config.SUPER_ACCA_MIN_PROB, "safest": config.SAFE_ACCA_MIN_PROB,
-                       "rollover": config.ROLLOVER_MIN_PROB, "value_edge": config.VALUE_MIN_EDGE,
+                       "rollover": config.ROLLOVER_MIN_PROB,
+                       "rollover_odds": list(config.ROLLOVER_ODDS), "rollover_legs": list(config.ROLLOVER_LEGS), "value_edge": config.VALUE_MIN_EDGE,
                        "min_pick_odds": config.MIN_PICK_ODDS},
     })
     log.info("Exported %d predictions; settled %d picks", len(out), settled)

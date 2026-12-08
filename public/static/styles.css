@@ -120,3 +120,14 @@ table.tr th { color: var(--muted); font-weight: 600; font-size: 12.5px; }
   .leg { grid-template-columns: 22px 1fr auto; }
   .leg .mk { grid-column: 2; }
 }
+
+.pick-plain { display: block; font-weight: 700; margin-top: 3px; }
+.leg .pick-plain { color: var(--accent); }
+.nums .sub, .nums .od { display: block; }
+.flag { font-family: "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif; }
+.team { white-space: nowrap; }
+.explain { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 10px 16px; margin-bottom: 14px; }
+.explain summary { cursor: pointer; font-weight: 700; color: var(--accent); }
+.explain ul, .plain-list { margin: 10px 0 4px; padding-left: 20px; color: var(--text); }
+.explain li, .plain-list li { margin: 6px 0; }
+.card p { margin: 6px 0; }

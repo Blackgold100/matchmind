@@ -149,7 +149,8 @@ def _normalise_extra(df: pd.DataFrame, league: str) -> pd.DataFrame:
 # ---------------------------------------------------------------- public API
 def load_results(leagues: list[str] | None = None, now: datetime | None = None) -> pd.DataFrame:
     """Finished matches for the given leagues over the history window."""
-    leagues = leagues or list(config.LEAGUES)
+    leagues = [c for c in (leagues or list(config.LEAGUES))
+               if config.LEAGUES[c].kind in ("main", "extra")]
     start = current_season_start(now)
     jobs = []
     for code in leagues:

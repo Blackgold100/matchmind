@@ -50,6 +50,10 @@ app.use((req, res, next) => {
   res.locals.pct = (p) => `${Math.round(p * 100)}%`;
   res.locals.odds = (l) => `${Number(l.odds).toFixed(2)}${l.odds_real ? '' : '*'}`;
   res.locals.league = picks.leagueInfo;
+  res.locals.plain = picks.plain;
+  res.locals.bookie = picks.bookie;
+  res.locals.inTen = picks.inTen;
+  res.locals.flag = picks.flag;
   res.locals.botUsername = process.env.TELEGRAM_BOT_USERNAME || '';
   res.locals.updated = (() => {
     const u = data.meta().updated_at;
@@ -92,8 +96,23 @@ app.get('/safest-acca', (req, res) => {
 });
 
 app.get('/rollover', (req, res) => {
-  res.render('rollover', { title: 'Rollover', r: picks.rollover(picks.upcoming(req.leagues, 2)) });
+  res.render('rollover', { title: 'Rollover', r: picks.rollover(picks.today(req.leagues)) });
 });
+
+app.get('/uefa', (req, res) => {
+  const games = picks.upcoming(['CL'], 10);
+  const days = [];
+  for (const p of games) {
+    let d = days.find((x) => x.date === p.local_date);
+    if (!d) { d = { date: p.local_date, day: p.local_day, games: [] }; days.push(d); }
+    d.games.push(p);
+  }
+  const acca = picks.accaOfDay(picks.upcoming(['CL'], 3), 4);
+  acca.name = 'UEFA Acca';
+  res.render('uefa', { title: 'UEFA Picks', games, days, acca });
+});
+
+app.get('/how-it-works', (req, res) => res.render('guide', { title: 'How it works' }));
 
 app.get('/value', (req, res) => {
   res.render('value', { title: 'Value', bets: picks.valueBets(picks.upcoming(req.leagues, 4)) });

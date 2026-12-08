@@ -1,0 +1,34 @@
+<%- include('partials/head') %>
+<div class="page-head"><h1>🇪🇺 UEFA Picks</h1>
+<p class="muted">Champions League games, rated across leagues: the model learns how strong each country's league is from three seasons of European results, so a top team in Norway isn't treated like a top team in England.</p></div>
+<% if (!games.length) { %>
+  <p class="empty">No Champions League games in the next 10 days. Picks appear here as soon as the next round is scheduled.</p>
+<% } else { %>
+  <%- include('partials/acca', { acca: acca }) %>
+  <% days.forEach(function (d) { %>
+    <h2 class="league-head"><%= d.day %></h2>
+    <% d.games.forEach(function (p) { const b = p.best_pick; %>
+      <a class="match" href="/match/<%= encodeURIComponent(p.id) %>">
+        <span class="time"><%= p.local_time %><small><%= p.stage %></small></span>
+        <span class="teams">
+          <span><%- include('partials/teamline', { name: p.home, country: p.home_country }) %> <em><%= p.home_country %></em></span>
+          <span><%- include('partials/teamline', { name: p.away, country: p.away_country }) %> <em><%= p.away_country %></em></span>
+          <% if (p.quality_label === 'limited') { %><span class="tag limited">LIMITED DATA</span><% } %>
+        </span>
+        <span class="probs"><%- include('partials/bar', { pr: p.probs }) %></span>
+        <span class="pick">
+          <% if (b) { %><span class="pill conf-<%= b.confidence %>"><%= pct(b.prob) %> · <%= b.confidence %></span>
+          <span class="pick-plain"><%= plain(b) %></span><span class="sub">Bet: <%= bookie(b) %> @<%= odds(b) %></span><% } %>
+        </span>
+      </a>
+    <% }) %>
+  <% }) %>
+<% } %>
+<div class="card"><h3>Good to know</h3>
+<ul class="plain-list">
+  <li>Teams from countries the free data doesn't cover (for example Azerbaijan, Czechia, Croatia) are rated from their European results only. They're marked <span class="tag limited">LIMITED DATA</span> and kept out of the UEFA Acca.</li>
+  <li>The free data has no bookmaker prices for European games, so every price here is our estimate (*).</li>
+  <li>Europa League and Conference League picks need football-data.org's paid plan, so they're not included yet.</li>
+  <li>In a test on this season's games, predicted using only earlier results, the favourite won 68% of the time.</li>
+</ul></div>
+<%- include('partials/foot') %>

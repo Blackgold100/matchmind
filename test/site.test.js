@@ -33,7 +33,7 @@ after(() => server.close());
 const get = (p, headers = {}) => realFetch(base + p, { headers, redirect: 'manual' });
 
 test('every page renders', async () => {
-  for (const p of ['/', '/?day=all', '/super-acca', '/safest-acca?legs=3', '/rollover', '/value', '/track-record', '/leagues', '/bot']) {
+  for (const p of ['/', '/?day=all', '/super-acca', '/safest-acca?legs=3', '/rollover', '/uefa', '/how-it-works', '/value', '/track-record', '/leagues', '/bot']) {
     const r = await get(p);
     assert.strictEqual(r.status, 200, p);
     const html = await r.text();
@@ -71,13 +71,31 @@ test('estimated prices are above 1 and real prices are kept', () => {
   assert.ok(est.odds > 1 && est.odds < 1.1 && !est.real);
 });
 
+test('rollover slips use 2-4 legs from different games at 1.30-1.50 odds', () => {
+  const mk = (id, prob) => ({ id, league: 'E0', home: 'H' + id, away: 'A' + id, kickoff: new Date().toISOString(), quality: 1,
+    xg_home: 1.5, xg_away: 1, odds: {}, probs: { 'O0.5': prob, 'O1.5': prob - 0.1, '1X': 0.85, X2: 0.5, 'H0.5': 0.85, 'A0.5': 0.7, 'U3.5': 0.7, '12': 0.7, '1': 0.6, '2': 0.2 } });
+  const r = picks.rollover([mk(1, 0.95), mk(2, 0.94), mk(3, 0.93), mk(4, 0.92), mk(5, 0.9)]);
+  assert.ok(r.slips.length > 0);
+  for (const s of r.slips) {
+    assert.ok(s.size >= 2 && s.size <= 4);
+    assert.ok(s.combined_odds >= 1.3 && s.combined_odds <= 1.5, String(s.combined_odds));
+    assert.strictEqual(new Set(s.legs.map((l) => l.match_id)).size, s.size);
+  }
+});
+
+test('plain-English pick labels', () => {
+  assert.strictEqual(picks.plain({ market: '1X', home: 'Arsenal', away: 'Chelsea' }), 'Arsenal win or draw');
+  assert.strictEqual(picks.bookie({ market: 'O1.5' }), 'Total goals: Over 1.5');
+  assert.ok(picks.flag('England').length > 2 && picks.flag('Norway') === '🇳🇴');
+});
+
 test('webhook rejects calls without the secret', async () => {
   const r = await realFetch(base + '/api/telegram', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
   assert.strictEqual(r.status, 401);
 });
 
 test('bot answers commands through the webhook', async () => {
-  for (const cmd of ['/start', '/help', '/today', '/superacca', '/safest 3', '/rollover', '/acca', '/value', '/track', '/leagues', '/digest on', '/match arsenal', '/today@matchmind_test_bot']) {
+  for (const cmd of ['/start', '/help', '/today', '/superacca', '/safest 3', '/rollover', '/uefa', '/acca', '/value', '/track', '/leagues', '/digest on', '/match arsenal', '/today@matchmind_test_bot']) {
     sent.length = 0;
     const update = { update_id: 1, message: { message_id: 1, text: cmd, chat: { id: 555, type: 'private', first_name: 'Zeeb' } } };
     const r = await realFetch(base + '/api/telegram', { method: 'POST',

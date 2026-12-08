@@ -3,6 +3,16 @@
   <h1>Fixtures</h1>
   <p class="muted">Win/draw/loss chances and the model's best pick for every game in <a href="/leagues">your <%= myLeagues.length %> leagues</a>.</p>
 </div>
+<details class="explain">
+  <summary>How to read this page</summary>
+  <ul>
+    <li><b>The coloured bar</b> shows each result's chance: green = home win, grey = draw, blue = away win.</li>
+    <li><b>The pick</b> is the most likely outcome that still pays at least 1.20. "79%" means it should land about 8 times in 10.</li>
+    <li><b>Colours:</b> <span class="conf-strong">green = strong</span> (75%+ with plenty of data), <span class="conf-moderate">amber = moderate</span>, <span class="conf-risky">red = risky</span>.</li>
+    <li><b>Bet:</b> tells you the market name to look for on your betting site. Odds with * are our estimate; check the real price.</li>
+    <li><b>W D L</b> after a team is its last 5 results (win, draw, loss), newest last. Tap a game for the full breakdown.</li>
+  </ul>
+</details>
 <div class="toolbar">
   <div class="seg">
     <% days.forEach(function (d) { %><a href="/?day=<%= d[0] %><%= valueOnly ? '&value=1' : '' %>" class="<%= day === d[0] ? 'active' : '' %>"><%= d[1] %></a><% }) %>
@@ -19,15 +29,17 @@
     <a class="match" href="/match/<%= encodeURIComponent(p.id) %>">
       <span class="time"><%= p.local_time %><small><%= p.local_day %></small></span>
       <span class="teams">
-        <span><%= p.home %> <em><%= p.form_home %></em></span>
-        <span><%= p.away %> <em><%= p.form_away %></em></span>
-        <% if ((p.value || []).length) { %><span class="tag value">VALUE</span><% } %>
+        <span><%- include('partials/teamline', { name: p.home, country: p.home_country }) %> <em><%= p.form_home %></em></span>
+        <span><%- include('partials/teamline', { name: p.away, country: p.away_country }) %> <em><%= p.form_away %></em></span>
+        <% if (p.stage) { %><span class="sub"><%= p.stage %></span><% } %>
+        <% if ((p.value || []).length) { %><span class="tag value">VALUE BET</span><% } %>
         <% if (p.quality_label === 'limited') { %><span class="tag limited">LIMITED DATA</span><% } %>
       </span>
       <span class="probs"><%- include('partials/bar', { pr: pr }) %></span>
       <span class="pick">
-        <% if (b) { %><span class="pill conf-<%= b.confidence %>"><%= b.short %> · <%= pct(b.prob) %></span>
-        <span class="sub">@<%= odds(b) %> · <%= b.confidence %></span><% } else { %><span class="sub">no pick</span><% } %>
+        <% if (b) { %><span class="pill conf-<%= b.confidence %>"><%= pct(b.prob) %> · <%= b.confidence %></span>
+        <span class="pick-plain"><%= plain(b) %></span>
+        <span class="sub">Bet: <%= bookie(b) %> @<%= odds(b) %></span><% } else { %><span class="sub">no pick</span><% } %>
       </span>
     </a>
   <% }) %>
