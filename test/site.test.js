@@ -107,7 +107,7 @@ test('webhook rejects calls without the secret', async () => {
 });
 
 test('bot answers commands through the webhook', async () => {
-  for (const cmd of ['/start', '/help', '/today', '/superacca', '/safest 3', '/rollover', '/uefa', '/combos', '/scorers', '/results', '/acca', '/value', '/track', '/leagues', '/digest on', '/match arsenal', '/today@matchmind_test_bot']) {
+  for (const cmd of ['/start', '/help', '/today', '/superacca', '/safest 3', '/rollover', '/uefa', '/combos', '/scorers', '/results', '/acca', '/value', '/track', '/commands', 'hello', '/leagues', '/digest on', '/match arsenal', '/today@matchmind_test_bot']) {
     sent.length = 0;
     const update = { update_id: 1, message: { message_id: 1, text: cmd, chat: { id: 555, type: 'private', first_name: 'Zeeb' } } };
     const r = await realFetch(base + '/api/telegram', { method: 'POST',

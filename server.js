@@ -40,8 +40,12 @@ function userLeagues(req) {
   if (c === null) return picks.defaultLeagues();
   return picks.validLeagues(c.split(',').filter(Boolean));
 }
+// The address Telegram should call. Vercel's per-deployment addresses sit behind Vercel's
+// login (Deployment Protection), so prefer the project's public production address.
 function baseUrl(req) {
-  return (process.env.PUBLIC_URL || `${req.protocol}://${req.get('host')}`).replace(/\/$/, '');
+  if (process.env.PUBLIC_URL) return process.env.PUBLIC_URL.replace(/\/$/, '');
+  if (process.env.VERCEL_PROJECT_PRODUCTION_URL) return `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}`;
+  return `${req.protocol}://${req.get('host')}`.replace(/\/$/, '');
 }
 
 app.use((req, res, next) => {
@@ -169,6 +173,12 @@ app.get('/admin/telegram', async (req, res) => {
     token: !!process.env.TELEGRAM_BOT_TOKEN, db: db.HAS_DB, publicUrl: baseUrl(req),
     data: data.predictions().length, updated: res.locals.updated,
   };
+  // Can the outside world reach the webhook, or does Vercel's login page get in the way?
+  try {
+    const r = await fetch(`${checks.publicUrl}/api/telegram`, { method: 'POST', redirect: 'manual', headers: { 'Content-Type': 'application/json' }, body: '{}' });
+    const text = await r.text();
+    checks.reachable = text === 'Bad secret' || text === 'Bot not configured';
+  } catch (e) { checks.reachable = null; }
   let result = null;
   if (checks.token && req.query.connect === '1') result = await telegram.setup(baseUrl(req));
   else if (checks.token) result = { info: await fetch(`https://api.telegram.org/bot${process.env.TELEGRAM_BOT_TOKEN}/getWebhookInfo`).then((r) => r.json()).catch(() => null) };

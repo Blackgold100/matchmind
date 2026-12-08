@@ -5,6 +5,7 @@
 <tr><td>Database (Neon)</td><td class="<%= checks.db ? 'won' : 'amber' %>"><%= checks.db ? 'Connected' + (chats !== null ? ' · ' + chats + ' chat(s) using the bot' : '') : 'Not connected: the bot works, but /leagues and the morning digest need it' %></td></tr>
 <tr><td>Predictions loaded</td><td class="<%= checks.data ? 'won' : 'lost' %>"><%= checks.data %> upcoming games<%= checks.updated ? ' · updated ' + checks.updated : '' %></td></tr>
 <tr><td>Webhook address</td><td><%= checks.publicUrl %>/api/telegram</td></tr>
+<tr><td>Address check</td><td class="<%= checks.reachable === true ? 'won' : checks.reachable === false ? 'lost' : '' %>"><%= checks.reachable === true ? 'Public: Telegram can reach it' : checks.reachable === false ? 'Blocked by Vercel login (Deployment Protection). Turn it off: Vercel → Settings → Deployment Protection → Vercel Authentication → Disabled, then press Connect again.' : 'Not checked' %></td></tr>
 </table>
 <% if (checks.token) { %><p style="margin-top:14px"><a class="btn" href="/admin/telegram?key=<%= encodeURIComponent(key) %>&connect=1">Connect the bot to this site</a></p><% } %>
 </div>

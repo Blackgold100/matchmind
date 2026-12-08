@@ -97,20 +97,28 @@ const NO_GAMES = 'No upcoming fixtures in your leagues yet. The free feed adds w
 
 const HELP = `<b>MatchMind</b> — football predictions for you and your friends.
 
-/today – today's picks in your leagues
-/match <i>team team</i> – full breakdown of one game
-/superacca – best pick from each league (8–10 legs)
-/safest – the 5 most likely legs (/safest 3 for 3)
+<b>Daily picks</b>
+/today – today's games and the best pick for each
+/match <i>team team</i> – full breakdown of one game (e.g. /match arsenal chelsea)
+/acca – the 4 strongest picks as one slip
+
+<b>Accas and combos</b>
+/superacca – best pick from each of your leagues (8–10 games)
+/safest – the 5 most likely picks (/safest 3 for three)
 /rollover – safest 2–4 game slip at 1.30–1.50 odds
-/uefa – Champions League picks
-/acca – 4 strongest picks
-/combos – win combo, goalscorer combo, bet builders
+/combos – win combo, goalscorer combo and bet builders
 /scorers – most likely goalscorers
-/results – how our slips did
 /value – Over 2.5 bets the model rates above the odds
+/uefa – Champions League picks
+
+<b>Results</b>
+/results – how our slips did
+/track – how single picks did
+
+<b>Settings</b>
 /leagues – choose this chat's leagues
-/track – how the picks have actually done
-/digest on|off – daily morning picks
+/digest on | /digest off – morning picks around 09:00
+/help – this list
 
 Probabilities, not promises. Bet only what you can afford to lose.`;
 
@@ -261,6 +269,7 @@ const commands = {
   },
 };
 commands.form = async (ctx) => send(ctx.chatId, 'Team form is on each match: try /match with the team name.');
+commands.commands = commands.help;
 
 function leagueKeyboard(selected) {
   const rows = [];
@@ -291,11 +300,19 @@ async function onCallback(q) {
 async function handleUpdate(update) {
   if (update.callback_query && String(update.callback_query.data || '').startsWith('lg:')) return onCallback(update.callback_query);
   const msg = update.message;
-  if (!msg || !msg.text || !msg.text.startsWith('/')) return;
+  if (!msg || !msg.text) return;
+  if (!msg.text.startsWith('/')) {
+    // In private chats, answer anything that isn't a command with the command list.
+    if (msg.chat.type === 'private') await send(msg.chat.id, 'Hi! Here is what I can do:\n\n' + HELP);
+    return;
+  }
   const [head, ...rest] = msg.text.trim().split(/\s+/);
   const name = head.slice(1).split('@')[0].toLowerCase();
   const fn = commands[name];
-  if (!fn) return;
+  if (!fn) {
+    if (msg.chat.type === 'private') await send(msg.chat.id, `I don't know /${esc(name)}. Here is what I can do:\n\n${HELP}`);
+    return;
+  }
   const chat = msg.chat;
   await db.ensureChat(chat.id, chat.type, chat.title || [chat.first_name, chat.last_name].filter(Boolean).join(' '));
   const ctx = { chatId: chat.id, args: rest.join(' '), leagues: await db.getLeagues(chat.id) };
@@ -304,11 +321,13 @@ async function handleUpdate(update) {
 
 // ------------------------------------------------------------------ setup + digest
 const COMMAND_LIST = [
-  ['today', "Today's picks in your leagues"], ['match', 'Full breakdown of one game'],
-  ['superacca', 'Best pick from each league'], ['safest', 'The most likely legs'],
-  ['rollover', 'Safest slip at 1.30-1.50 odds'], ['uefa', 'Champions League picks'], ['acca', '4 strongest picks'],
-  ['value', 'Over 2.5 value bets'], ['leagues', "Choose this chat's leagues"],
-  ['combos', 'Win and goalscorer combos'], ['scorers', 'Most likely goalscorers'], ['results', 'How our slips did'], ['track', 'How single picks have done'], ['digest', 'Morning picks on or off'], ['help', 'All commands'],
+  ['today', "Today's games and best picks"], ['match', 'Breakdown of one game, e.g. /match arsenal'],
+  ['acca', '4 strongest picks as one slip'], ['superacca', 'Best pick from each league (8-10 games)'],
+  ['safest', 'Most likely picks (/safest 3)'], ['rollover', 'Safest slip at 1.30-1.50 odds'],
+  ['combos', 'Win combo, scorer combo, bet builders'], ['scorers', 'Most likely goalscorers'],
+  ['value', 'Over 2.5 value bets'], ['uefa', 'Champions League picks'],
+  ['results', 'How our slips did'], ['track', 'How single picks did'],
+  ['leagues', "Choose this chat's leagues"], ['digest', 'Morning picks on or off'], ['help', 'All commands'],
 ];
 
 async function setup(baseUrl) {
