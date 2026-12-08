@@ -1,6 +1,6 @@
 <%- include('partials/head') %>
 <% const lists = track.lists || {}; const sum = results.summary || {};
-   const legNames = { best: 'Match picks', super_acca: 'Super Acca legs', safest: 'Safest legs', rollover: 'Rollover legs', win_combo: 'Win combo legs', scorer_combo: 'Scorer combo legs', builder: 'Bet builders', uefa_acca: 'UEFA Acca legs', value: 'Value bets' };
+   const legNames = { best: 'Match picks', super_acca: 'Super Acca legs', safest: 'Safest legs', rollover: 'Rollover legs', win_combo: 'Win combo legs', scorer_combo: 'Scorer combo legs', builder: 'Bet builders', uefa_acca: 'UEFA Acca legs', scorers: 'Top goalscorer picks', value: 'Value bets' };
    const mark = function (r) { return r === true ? '✅' : r === false ? '❌' : r === 'void' ? '➖' : '⏳'; }; %>
 <div class="page-head"><h1>Results</h1><p class="muted">Every slip is saved before kick-off (the first one shown each day) and marked won only if every game in it lands. Nothing is edited afterwards.</p></div>
 
@@ -32,6 +32,13 @@
   </table>
 </details>
 <% }) %>
+
+<div class="card"><h3>Goalscorer picks</h3>
+<p class="muted">The day's 10 most likely scorers, plus every player in a scorer combo or bet builder. Marked when the player's goal tally updates after the match, usually within a few hours.</p>
+<% const sc = track.scorers || []; if (!sc.length) { %><p class="empty">No goalscorer picks saved yet. They're saved before kick-off, starting with the next games that have scorer data.</p><% } else { %>
+<table class="tr"><tr><th></th><th>Player</th><th>Game</th><th>Chance</th><th>Score</th></tr>
+<% sc.forEach(function (l) { %><tr><td><%= mark(l.result) %></td><td><b><%= l.player %></b><% if (String(l.market).startsWith('BB:')) { %><br><span class="sub"><%= l.team %> to win too</span><% } %></td><td><%= l.home %> v <%= l.away %><br><span class="sub"><%= league(l.league).name %> · <%= new Date(l.kickoff).toLocaleDateString('en-GB', { day: '2-digit', month: 'short' }) %></span></td><td><%= pct(l.prob) %></td><td><%= l.score || '–' %></td></tr><% }) %>
+</table><% } %></div>
 
 <div class="card"><h3>Single picks</h3>
 <% if (!Object.keys(lists).length) { %><p class="empty">Nothing settled yet.</p><% } else { %>

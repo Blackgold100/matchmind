@@ -9,8 +9,9 @@ For a bet builder ("team wins and player scores") the same share is applied insi
 score grid: if his team scores k goals, the chance at least one is his is 1-(1-share)^k.
 
 Settling: the free plan has no goal-by-goal data, so a scorer pick is settled by
-comparing the player's season tally before and after the match, when his team played
-exactly one league game in between (otherwise the pick is voided).
+comparing the player's season tally before and after the match (his league tally for a
+league game, his Champions League tally for a European game), when his team played
+exactly one game in that competition in between (otherwise the pick is voided).
 
 Player shots on target are not in any free feed, so they are not offered.
 """
@@ -67,6 +68,23 @@ def fetch_scorers(known_teams: dict[str, list[str]]) -> dict[str, dict]:
         out[league] = {"season_start": start, "players": players}
     log.info("Scorer lists: %s", {lg: len(v["players"]) for lg, v in out.items()})
     return out
+
+
+def fetch_cl_tally() -> dict[int, int]:
+    """Champions League goals per player this season (to settle European scorer picks)."""
+    key = os.getenv("FOOTBALL_DATA_ORG_KEY", "").strip()
+    if not key:
+        return {}
+    try:
+        r = httpx.get(f"{API}/competitions/CL/scorers", params={"limit": 300},
+                      headers={"X-Auth-Token": key}, timeout=30)
+        r.raise_for_status()
+        return {s["player"]["id"]: int(s.get("goals") or 0) for s in r.json().get("scorers", [])}
+    except (httpx.HTTPError, ValueError) as exc:
+        log.warning("Champions League scorers failed: %s", exc)
+        return {}
+    finally:
+        time.sleep(6.5)
 
 
 def team_season(results: pd.DataFrame, league: str, start: pd.Timestamp) -> dict[str, tuple[int, int]]:

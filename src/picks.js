@@ -147,16 +147,16 @@ function winCombo(preds, options = 3) {
   return { slips: bestSlips(perMatch, c.legs, c.odds, 'Win combo', options), odds_range: c.odds, legs_range: c.legs };
 }
 
-// Anytime goalscorers from different games (Champions League excluded: can't be confirmed).
+// Anytime goalscorers from different games.
 function scorerCombo(preds, options = 3) {
   const c = combosConfig().scorer;
-  const perMatch = preds.filter((p) => p.quality >= 0.4 && p.league !== 'CL')
+  const perMatch = preds.filter((p) => p.quality >= 0.4)
     .map((p) => (p.scorers || []).filter((l) => l.prob >= c.min_prob).slice(0, 2));
   return { slips: bestSlips(perMatch, c.legs, c.odds, 'Scorer combo', options), odds_range: c.odds, legs_range: c.legs };
 }
 
 function topBuilders(preds, n = 6) {
-  return preds.filter((p) => p.quality >= 0.4 && p.league !== 'CL').flatMap((p) => (p.builders || []).slice(0, 1))
+  return preds.filter((p) => p.quality >= 0.4).flatMap((p) => (p.builders || []).slice(0, 1))
     .sort((a, b) => b.prob - a.prob).slice(0, n);
 }
 

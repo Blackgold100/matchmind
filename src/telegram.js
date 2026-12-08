@@ -233,6 +233,11 @@ const commands = {
       const status = s.result === null && pr ? ` · ${pr.won}/${s.legs.length} landed, ${pr.to_play} to play` : '';
       lines.push(`${mark(s.result)} ${esc(s.name)} · ${s.day} · odds ${s.odds.toFixed(2)} · ${s.legs.map((l) => mark(l.result)).join('')}${status}`);
     }
+    const sc = (data.track().scorers || []).slice(0, 8);
+    if (sc.length) {
+      lines.push('\n<b>Latest goalscorer picks</b>');
+      for (const l of sc) lines.push(`${mark(l.result)} ${esc(l.player)} (${esc(l.home)} v ${esc(l.away)}) · ${pct(l.prob)}${l.score ? ' · ' + l.score : ''}`);
+    }
     if (process.env.PUBLIC_URL) lines.push(`\nFull list: ${process.env.PUBLIC_URL}/results`);
     await send(ctx.chatId, lines.join('\n'));
   },

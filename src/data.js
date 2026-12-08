@@ -12,7 +12,7 @@ const FILES = {
   meta: path.join(__dirname, '..', 'data', 'meta.json'),
   results: path.join(__dirname, '..', 'data', 'results.json'),
 };
-const EMPTY = { predictions: [], leagues: { default: [], leagues: [] }, track: { lists: {}, recent: [] }, backtest: {}, meta: {}, results: { summary: {}, slips: [] } };
+const EMPTY = { predictions: [], leagues: { default: [], leagues: [] }, track: { lists: {}, recent: [], scorers: [] }, backtest: {}, meta: {}, results: { summary: {}, slips: [] } };
 
 const cache = {};
 function load(name) {

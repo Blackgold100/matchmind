@@ -124,7 +124,7 @@ Thresholds (70% Super Acca, 80% Safest, Rollover legs 80%+ at 1.30–1.50 total 
 
 ## Goalscorers
 
-`engine/matchmind/players.py` uses football-data.org's free season scorer lists. A player's chance to score = how often he plays × (1 − e^(−his share of his team's league goals × his team's expected goals)). Bet builders work this out inside the predicted score grid. Scorer picks are settled by comparing the player's season tally before and after the match (voided if his team played another league game in between). Champions League scorers are shown but kept out of combos, because league tallies can't confirm European goals. Player shots on target are not offered: no free source publishes them.
+`engine/matchmind/players.py` uses football-data.org's free season scorer lists. A player's chance to score = how often he plays × (1 − e^(−his share of his team's league goals × his team's expected goals)). Bet builders work this out inside the predicted score grid. Scorer picks are settled by comparing the player's season tally before and after the match (voided if his team played another league game in between). Champions League scorer picks are settled the same way using the Champions League scorer list. Player shots on target are not offered: no free source publishes them.
 
 ## UEFA Picks
 

@@ -124,6 +124,7 @@ class Engine:
         self.results = pd.DataFrame(columns=data.COLUMNS)
         self.uefa_results = pd.DataFrame()
         self.scorer_tally: dict[int, int] = {}   # player id -> league goals now
+        self.cl_tally: dict[int, int] = {}       # player id -> Champions League goals now
         self.recent_results = pd.DataFrame()     # football-data.org results, for quick settling
         self.predictions: list[Prediction] = []
         self.updated_at: datetime | None = None
@@ -156,16 +157,19 @@ class Engine:
             if p:
                 preds.append(p)
         uefa_results = pd.DataFrame()
+        cl_tally: dict[int, int] = {}
         if "CL" in leagues:
             try:
                 rows, uefa_results = uefa.load(results)
-                preds += [predict_uefa(r, scorer_model) for r in rows]
+                cl_tally = players.fetch_cl_tally() if rows else {}
+                preds += [predict_uefa(r, scorer_model, cl_tally) for r in rows]
             except Exception:  # never let the UEFA part break the domestic picks
                 log.exception("UEFA picks failed")
         with self._lock:
             self.results, self.models, self.predictions = results, models, preds
             self.uefa_results = uefa_results
             self.scorer_tally = tally
+            self.cl_tally = cl_tally
             self.recent_results = recent_results
             self.updated_at = datetime.now(timezone.utc)
         log.info("Ready: %d models, %d upcoming predictions", len(models), len(preds))
@@ -237,7 +241,8 @@ def head_to_head(results: pd.DataFrame, home: str, away: str, n: int = 6) -> lis
             for _, g in games.iloc[::-1].iterrows()]
 
 
-def _scorer_legs(pred: Prediction, sm, sc: players.ScorerModel | None, keys=None) -> None:
+def _scorer_legs(pred: Prediction, sm, sc: players.ScorerModel | None, keys=None,
+                 cl_tally: dict[int, int] | None = None) -> None:
     """keys: ((league, name), (league, name)) when the scorer lists use other names (UEFA)."""
     if sc is None:
         return
@@ -259,7 +264,9 @@ def _scorer_legs(pred: Prediction, sm, sc: players.ScorerModel | None, keys=None
                     "away_country": pred.away_country or config.LEAGUES[pred.league].country,
                     "player_id": pl["id"], "scorer_league": key_league, "player": pl["name"], "team": team, "side": side,
                     "season_goals": pl["goals"], "team_matches": pl["team_matches"],
-                    "played": pl["played"], "goals_before": pl["goals"], "odds_real": False}
+                    "played": pl["played"], "odds_real": False,
+                    # Tally the pick is settled against: league goals, or Champions League goals.
+                    "goals_before": (cl_tally or {}).get(pl["id"], 0) if pred.league == "CL" else pl["goals"]}
             pred.scorers.append({**base, "market": f"SC:{pl['id']}", "label": f"{pl['name']} to score",
                                  "short": "Anytime scorer", "prob": round(prob, 4),
                                  "odds": players.est_odds(prob)})
@@ -306,7 +313,8 @@ def predict_row(f, lm: model.LeagueModel | None, results: pd.DataFrame,
     return pred
 
 
-def predict_uefa(r: dict, sc: players.ScorerModel | None = None) -> Prediction:
+def predict_uefa(r: dict, sc: players.ScorerModel | None = None,
+                 cl_tally: dict[int, int] | None = None) -> Prediction:
     """A Champions League game rated by the cross-league model (no odds in the free feed)."""
     lam, mu = r["xg"]
     sm = model.score_matrix(lam, mu, uefa.RHO)
@@ -322,7 +330,8 @@ def predict_uefa(r: dict, sc: players.ScorerModel | None = None) -> Prediction:
                       home_country=r.get("home_country", ""), away_country=r.get("away_country", ""))
     pred.best_pick = best_pick(pred)
     pred.value = []
-    _scorer_legs(pred, sm, sc, (r.get("home_key") or (None, None), r.get("away_key") or (None, None)))
+    _scorer_legs(pred, sm, sc, (r.get("home_key") or (None, None), r.get("away_key") or (None, None)),
+                 cl_tally or {})
     return pred
 
 
@@ -489,14 +498,19 @@ def win_combo(preds: list[Prediction], options: int = 3) -> dict:
 
 def scorer_combo(preds: list[Prediction], options: int = 3) -> dict:
     """Anytime goalscorers from different games, 2-3 players, total odds 2.50-6.00."""
-    # Champions League scorers are left out: the free data can't confirm European goals.
     per_match = [[l for l in p.scorers if l["prob"] >= config.SCORER_MIN_PROB][:2]
-                 for p in preds if p.quality >= 0.4 and p.league != "CL"]
+                 for p in preds if p.quality >= 0.4]
     slips = best_slips(per_match, config.SCORER_COMBO_LEGS, config.SCORER_COMBO_ODDS, "Scorer combo", options)
     return {"name": "Scorer combo", "slips": slips, "odds_range": list(config.SCORER_COMBO_ODDS),
             "legs_range": list(config.SCORER_COMBO_LEGS)}
 
 
+def top_scorers(preds: list[Prediction], n: int = 10) -> list[dict]:
+    """The most likely goalscorers (two per game at most)."""
+    legs = [l for p in preds if p.quality >= 0.4 for l in p.scorers[:2]]
+    return sorted(legs, key=lambda l: -l["prob"])[:n]
+
+
 def top_builders(preds: list[Prediction], n: int = 6) -> list[dict]:
-    legs = [b for p in preds if p.quality >= 0.4 and p.league != "CL" for b in p.builders[:1]]
+    legs = [b for p in preds if p.quality >= 0.4 for b in p.builders[:1]]
     return sorted(legs, key=lambda l: -l["prob"])[:n]
