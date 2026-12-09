@@ -61,6 +61,7 @@ function fmtAcca(a) {
   lines.push(`<b>Chance every game lands:</b> ${pct(a.combined_prob)} (${picks.inTen(a.combined_prob)})`);
   if (a.value) lines.push('✅ Pays more than the model\'s chance implies (value).');
   if (a.note) lines.push(`<i>${esc(a.note)}</i>`);
+  lines.push(`\n🍀 <b><i>${picks.LUCK}</i></b> 🍀`);
   return lines.join('\n');
 }
 

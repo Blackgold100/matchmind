@@ -21,5 +21,10 @@
       <% if (acca.value) { %><div class="big amber">Value<small>pays more than the chance implies</small></div><% } %>
     </div>
     <% if (acca.note) { %><p class="note"><%= acca.note %></p><% } %>
+    <div class="share-row">
+      <a class="btn btn-wa" href="https://wa.me/?text=<%= encodeURIComponent(slipText(acca)) %>" target="_blank" rel="noopener"><%- icon('chat', 'ic-sm') %> Send to WhatsApp</a>
+      <button type="button" class="btn ghost slip-img" data-slip="<%= JSON.stringify(slipData(acca)) %>"><%- icon('photo', 'ic-sm') %> Slip picture</button>
+    </div>
+    <p class="luck">🍀 Lincoln wishes you all the luck</p>
   </div>
 <% } %>

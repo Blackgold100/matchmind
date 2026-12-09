@@ -259,5 +259,29 @@ function flag(country) {
   return iso ? String.fromCodePoint(...[...iso].map((c) => 0x1f1e6 + c.charCodeAt(0) - 65)) : '';
 }
 
-module.exports = { plain, bookie, inTen, flag, winCombo, scorerCombo, topBuilders, topScorers, bestSlips, MARKETS, TZ, upcoming, today, findMatch, superAcca, safestAcca, rollover, accaOfDay,
+const LUCK = 'LINCOLN WISHES YOU ALL THE LUCK';
+
+// A slip as plain text for WhatsApp (WhatsApp shows *text* in bold).
+function slipText(acca) {
+  const lines = [`🎯 *${acca.name}* · MatchMind`, ''];
+  acca.legs.forEach((l, i) => {
+    lines.push(`${i + 1}. ${l.home} v ${l.away}${l.local_day ? ` (${l.local_day} ${l.local_time || ''})`.replace(' )', ')') : ''}`);
+    lines.push(`   ✅ ${plain(l)} · ${Math.round(l.prob * 100)}%`);
+    lines.push(`   Bet: ${bookie(l)} @${Number(l.odds).toFixed(2)}${l.odds_real ? '' : ' (est.)'}`);
+  });
+  lines.push('', `*Total odds: ${acca.combined_odds.toFixed(2)}*${acca.all_odds_real ? '' : ' (est.)'}`,
+    `Chance all land: ${Math.round(acca.combined_prob * 100)}%`, '', `🍀 _${LUCK}_ 🍀`);
+  if (!acca.all_odds_real) lines.push('(est.) = estimated odds: check your bookmaker');
+  return lines.join('\n');
+}
+
+// Compact data for drawing the slip picture in the browser.
+function slipData(acca) {
+  return { name: acca.name, odds: acca.combined_odds, real: acca.all_odds_real, prob: acca.combined_prob, luck: LUCK,
+    legs: acca.legs.map((l) => ({ m: `${l.home} v ${l.away}`, p: plain(l), b: bookie(l), pr: l.prob,
+      o: Number(l.odds).toFixed(2) + (l.odds_real ? '' : '*'), t: `${l.local_day || ''} ${l.local_time || ''}`.trim(),
+      lg: (leagueInfo(l.league) || {}).name || '' })) };
+}
+
+module.exports = { LUCK, slipText, slipData, plain, bookie, inTen, flag, winCombo, scorerCombo, topBuilders, topScorers, bestSlips, MARKETS, TZ, upcoming, today, findMatch, superAcca, safestAcca, rollover, accaOfDay,
   valueBets, leagueInfo, defaultLeagues, validLeagues, combine, price, leg, localDate };
