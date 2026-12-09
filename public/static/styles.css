@@ -246,3 +246,8 @@ body.app { display: grid; grid-template-columns: 240px 1fr; min-height: 100vh; }
   .main-col > main.wrap { padding-left: 16px; padding-right: 16px; }
   .toolbar .seg { flex-wrap: nowrap; overflow-x: auto; max-width: 100%; scrollbar-width: none; }
 }
+
+.credit { color: var(--text); font-weight: 600; display: flex; align-items: center; justify-content: center; gap: 5px; }
+.credit .heart { color: #ff5a7a; animation: beat 1.6s ease-in-out infinite; }
+@keyframes beat { 0%, 100% { transform: scale(1); } 15% { transform: scale(1.25); } 30% { transform: scale(1); } }
+@media (prefers-reduced-motion: reduce) { .credit .heart { animation: none; } }
