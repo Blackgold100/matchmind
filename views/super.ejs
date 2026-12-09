@@ -1,5 +1,5 @@
 <%- include('partials/head') %>
-<div class="page-head"><h1>Super Acca</h1>
+<div class="page-head"><h1><%- icon('trophy', 'ic-lg') %> Super Acca</h1>
 <p class="muted">The strongest pick from each of your leagues, 8–10 legs. Each leg is at least <%= Math.round((meta.thresholds ? meta.thresholds.super_acca : 0.7) * 100) %>% likely, but chances multiply, so the whole slip lands far less often.</p></div>
 <%- include('partials/acca', { acca: acca }) %>
 <% if (acca.split.length) { %>

@@ -1,5 +1,5 @@
 <%- include('partials/head') %>
-<div class="page-head"><h1>Rollover</h1>
+<div class="page-head"><h1><%- icon('rollover', 'ic-lg') %> Rollover</h1>
 <p class="muted">The safest slip of <%= r.legs_range[0] %>–<%= r.legs_range[1] %> games with total odds between <%= r.odds_range[0].toFixed(2) %> and <%= r.odds_range[1].toFixed(2) %>, built from today's games. We test every combination of the safest picks (each 80%+) and show the slips most likely to land.</p></div>
 <% if (!r.slips.length) { %>
   <p class="empty">No combination of safe picks reaches <%= r.odds_range[0].toFixed(2) %>–<%= r.odds_range[1].toFixed(2) %> odds today. Try again after the next update, or follow more leagues.</p>

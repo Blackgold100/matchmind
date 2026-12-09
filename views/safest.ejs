@@ -1,5 +1,5 @@
 <%- include('partials/head') %>
-<div class="page-head"><h1>Safest Acca</h1>
+<div class="page-head"><h1><%- icon('shield', 'ic-lg') %> Safest Acca</h1>
 <p class="muted">The most likely outcome in each match that still pays 1.10 or more, most likely first. Every leg is <%= Math.round((meta.thresholds ? meta.thresholds.safest : 0.8) * 100) %>%+.</p></div>
 <div class="toolbar"><span class="muted">Legs:</span><div class="seg"><% [3,4,5,6,8].forEach(function (n) { %><a href="/safest-acca?legs=<%= n %>" class="<%= legs === n ? 'active' : '' %>"><%= n %></a><% }) %></div></div>
 <%- include('partials/acca', { acca: acca }) %>

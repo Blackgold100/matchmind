@@ -1,5 +1,5 @@
 <%- include('partials/head') %>
-<div class="page-head"><h1>Value</h1>
+<div class="page-head"><h1><%- icon('value', 'ic-lg') %> Value bets</h1>
 <p class="muted">Over 2.5 goals bets where the model's chance × the bookmaker's odds beats the price by 8% or more. Only Over 2.5 is used: it was the one market that roughly broke even in testing. Bookmaker prices are sharp.</p></div>
 <% if (!bets.length) { %><p class="empty">No value bets in your leagues right now.</p><% } else { %>
 <div class="card"><% bets.forEach(function (l, i) { %>

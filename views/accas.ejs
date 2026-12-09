@@ -1,0 +1,19 @@
+<%- include('partials/head') %>
+<div class="page-head"><h1><%- icon('stack', 'ic-lg') %> All slips</h1>
+<p class="muted">Every ready-made slip in one place. Tap one to see the games.</p></div>
+<div class="tile-grid">
+<% tiles.forEach(function (t) { const a = t.acca; %>
+  <a class="tile tone-<%= t.tone %>" href="<%= t.href %>">
+    <span class="tile-icon"><%- icon(t.icon) %></span>
+    <span class="tile-name"><%= t.name %></span>
+    <span class="tile-blurb"><%= t.blurb %></span>
+    <% if (a && a.legs && a.legs.length) { %>
+      <span class="tile-stats"><span><b><%= a.combined_odds.toFixed(2) %><%= a.all_odds_real ? '' : '*' %></b> odds</span><span><b><%= pct(a.combined_prob) %></b> chance</span><span><b><%= a.size %></b> games</span></span>
+    <% } else { %>
+      <span class="tile-stats muted">Nothing fits right now</span>
+    <% } %>
+    <span class="tile-go"><%- icon('chevron') %></span>
+  </a>
+<% }) %>
+</div>
+<%- include('partials/foot') %>

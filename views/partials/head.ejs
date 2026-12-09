@@ -2,31 +2,33 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title><%= typeof title !== 'undefined' && title ? title + ' · ' : '' %>MatchMind</title>
-<meta name="description" content="Football predictions, accas and rollover picks from a statistical model.">
+<meta name="description" content="Football predictions, accas, combos and rollover picks from a statistical model.">
 <meta name="theme-color" content="#0b1220">
 <meta name="robots" content="noindex">
 <link rel="icon" href="/static/favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="/static/styles.css">
 </head>
-<body>
-<header class="site-head">
-  <div class="wrap head-row">
-    <a class="brand" href="/"><span class="dot">◉</span> MatchMind</a>
-    <nav class="nav" aria-label="Main">
-      <a href="/" class="<%= path === '/' ? 'active' : '' %>">Fixtures</a>
-      <a href="/super-acca" class="<%= path === '/super-acca' ? 'active' : '' %>">Super Acca</a>
-      <a href="/safest-acca" class="<%= path === '/safest-acca' ? 'active' : '' %>">Safest Acca</a>
-      <a href="/rollover" class="<%= path === '/rollover' ? 'active' : '' %>">Rollover</a>
-      <a href="/combos" class="<%= path === '/combos' ? 'active' : '' %>">Combos & scorers</a>
-      <a href="/uefa" class="<%= path === '/uefa' ? 'active' : '' %>">🇪🇺 UEFA Picks</a>
-      <a href="/value" class="<%= path === '/value' ? 'active' : '' %>">Value</a>
-      <a href="/results" class="<%= path === '/results' ? 'active' : '' %>">Results</a>
-      <a href="/leagues" class="<%= path === '/leagues' ? 'active' : '' %>">My leagues</a>
-      <a href="/how-it-works" class="<%= path === '/how-it-works' ? 'active' : '' %>">How it works</a>
-      <a href="/bot" class="btn btn-sm <%= path === '/bot' ? 'active' : '' %>">Telegram bot</a>
-    </nav>
+<body class="app">
+<aside class="sidebar" aria-label="Main">
+  <a class="brand" href="/"><span class="brand-dot"></span> MatchMind</a>
+  <% NAV.forEach(function (g) { %>
+    <div class="nav-group">
+      <div class="nav-title"><%= g.group %></div>
+      <% g.items.forEach(function (it) { %>
+        <a href="<%= it[0] %>" class="nav-item <%= isActive(it[0]) ? 'active' : '' %>"><%- icon(it[1]) %><span><%= it[2] %></span></a>
+      <% }) %>
+    </div>
+  <% }) %>
+  <div class="side-foot">
+    <a class="league-chip" href="/leagues"><%- icon('flag') %> <%= myLeagues.length %> leagues</a>
+    <% if (updated) { %><span class="muted small"><%- icon('clock', 'ic-sm') %> Updated <%= updated %></span><% } %>
   </div>
+</aside>
+<div class="main-col">
+<header class="topbar">
+  <a class="brand" href="/"><span class="brand-dot"></span> MatchMind</a>
+  <a class="league-chip" href="/leagues"><%- icon('flag') %> <%= myLeagues.length %> leagues</a>
 </header>
 <main class="wrap">

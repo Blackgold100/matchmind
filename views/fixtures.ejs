@@ -1,10 +1,36 @@
 <%- include('partials/head') %>
 <div class="page-head">
-  <h1>Fixtures</h1>
-  <p class="muted">Win/draw/loss chances and the model's best pick for every game in <a href="/leagues">your <%= myLeagues.length %> leagues</a>.</p>
+  <h1><%- icon('fixtures', 'ic-lg') %> Today</h1>
+  <p class="muted"><%= quick.games %> game<%= quick.games === 1 ? '' : 's' %> in <a href="/leagues">your <%= myLeagues.length %> leagues</a><%= quick.valueCount ? ' · ' + quick.valueCount + ' value bet' + (quick.valueCount === 1 ? '' : 's') : '' %>. Tap any game for the full breakdown.</p>
+</div>
+<div class="quick-grid">
+  <% if (quick.pickOfDay) { const b = quick.pickOfDay; %>
+  <a class="quick tone-gold" href="/match/<%= encodeURIComponent(b.match_id) %>">
+    <span class="quick-label"><%- icon('star') %> Pick of the day</span>
+    <span class="quick-main"><%= plain(b) %></span>
+    <span class="quick-sub"><%= b.home %> v <%= b.away %> · <b><%= pct(b.prob) %></b> · @<%= odds(b) %></span>
+  </a><% } %>
+  <% if (quick.safest.legs.length) { %>
+  <a class="quick tone-green" href="/safest-acca?legs=3">
+    <span class="quick-label"><%- icon('shield') %> Safest treble</span>
+    <span class="quick-main"><%= quick.safest.combined_odds.toFixed(2) %><%= quick.safest.all_odds_real ? '' : '*' %> odds</span>
+    <span class="quick-sub">Lands <b><%= inTen(quick.safest.combined_prob) %></b></span>
+  </a><% } %>
+  <% if (quick.rollover) { %>
+  <a class="quick tone-blue" href="/rollover">
+    <span class="quick-label"><%- icon('rollover') %> Rollover</span>
+    <span class="quick-main"><%= quick.rollover.combined_odds.toFixed(2) %>* · <%= quick.rollover.size %> games</span>
+    <span class="quick-sub">Lands <b><%= inTen(quick.rollover.combined_prob) %></b></span>
+  </a><% } %>
+  <% if (quick.superAcca.legs.length) { %>
+  <a class="quick tone-purple" href="/super-acca">
+    <span class="quick-label"><%- icon('trophy') %> Super Acca</span>
+    <span class="quick-main"><%= quick.superAcca.combined_odds.toFixed(2) %><%= quick.superAcca.all_odds_real ? '' : '*' %> odds</span>
+    <span class="quick-sub"><%= quick.superAcca.size %> games · <b><%= pct(quick.superAcca.combined_prob) %></b> chance</span>
+  </a><% } %>
 </div>
 <details class="explain">
-  <summary>How to read this page</summary>
+  <summary><%- icon('idea', 'ic-sm') %> How to read this page</summary>
   <ul>
     <li><b>The coloured bar</b> shows each result's chance: green = home win, grey = draw, blue = away win.</li>
     <li><b>The pick</b> is the most likely outcome that still pays at least 1.20. "79%" means it should land about 8 times in 10.</li>
@@ -18,7 +44,7 @@
     <% days.forEach(function (d) { %><a href="/?day=<%= d[0] %><%= valueOnly ? '&value=1' : '' %>" class="<%= day === d[0] ? 'active' : '' %>"><%= d[1] %></a><% }) %>
     <% if (days.length) { %><a href="/?day=all<%= valueOnly ? '&value=1' : '' %>" class="<%= day === 'all' ? 'active' : '' %>">All</a><% } %>
   </div>
-  <a class="chip <%= valueOnly ? 'on' : '' %>" href="/?day=<%= day || '' %><%= valueOnly ? '' : '&value=1' %>">💰 Value only</a>
+  <a class="chip <%= valueOnly ? 'on' : '' %>" href="/?day=<%= day || '' %><%= valueOnly ? '' : '&value=1' %>"><%- icon('value', 'ic-sm') %> Value only</a>
 </div>
 <% if (!groups.length) { %>
   <p class="empty">No upcoming fixtures in your leagues. The free feed adds weekend games on Friday and midweek games on Tuesday. You can also <a href="/leagues">follow more leagues</a>.</p>
@@ -32,12 +58,12 @@
         <span><%- include('partials/teamline', { name: p.home, country: p.home_country }) %> <em><%= p.form_home %></em></span>
         <span><%- include('partials/teamline', { name: p.away, country: p.away_country }) %> <em><%= p.form_away %></em></span>
         <% if (p.stage) { %><span class="sub"><%= p.stage %></span><% } %>
-        <% if ((p.value || []).length) { %><span class="tag value">VALUE BET</span><% } %>
+        <% if ((p.value || []).length) { %><span class="tag value"><%- icon('value', 'ic-xs') %> VALUE BET</span><% } %>
         <% if (p.quality_label === 'limited') { %><span class="tag limited">LIMITED DATA</span><% } %>
       </span>
       <span class="probs"><%- include('partials/bar', { pr: pr }) %></span>
       <span class="pick">
-        <% if (b) { %><span class="pill conf-<%= b.confidence %>"><%= pct(b.prob) %> · <%= b.confidence %></span>
+        <% if (b) { %><span class="pill conf-<%= b.confidence %>"><% if (b.confidence === 'strong') { %><%- icon('fire', 'ic-sm') %><% } %><%= pct(b.prob) %> · <%= b.confidence %></span>
         <span class="pick-plain"><%= plain(b) %></span>
         <span class="sub">Bet: <%= bookie(b) %> @<%= odds(b) %></span><% } else { %><span class="sub">no pick</span><% } %>
       </span>

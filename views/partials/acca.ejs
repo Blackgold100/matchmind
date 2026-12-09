@@ -2,14 +2,14 @@
   <div class="card"><h3><%= acca.name %></h3><p class="empty">No slip fits right now. <%= acca.note %></p></div>
 <% } else { %>
   <div class="card">
-    <h3><%= acca.name %> · <%= acca.size %> games</h3>
+    <h3 class="acca-title"><%- icon('ticket') %> <%= acca.name %> <span class="count"><%= acca.size %> games</span></h3>
     <% acca.legs.forEach(function (l, i) { const lg = league(l.league); %>
       <a class="leg" href="/match/<%= encodeURIComponent(l.match_id) %>">
         <span class="n"><%= i + 1 %></span>
         <span>
           <span class="teams-line"><span class="flag"><%= flag(l.home_country || lg.country) %></span> <%= l.home %> v <%= l.away %> <span class="flag"><%= flag(l.away_country || lg.country) %></span></span>
           <span class="sub"><%= lg.flag %> <%= lg.name %> · <%= l.local_day || '' %> <%= l.local_time || '' %></span>
-          <span class="pick-plain">✔ <%= plain(l) %></span>
+          <span class="pick-plain"><%- icon('check', 'ic-sm') %> <%= plain(l) %></span>
           <span class="sub">Bet: <%= bookie(l) %></span>
         </span>
         <span class="nums"><span class="pr"><%= pct(l.prob) %></span><span class="sub"><%= inTen(l.prob) %></span><span class="od">@<%= odds(l) %></span></span>

@@ -1,5 +1,5 @@
 <%- include('partials/head') %>
-<div class="page-head"><h1>Telegram bot</h1><p class="muted">The same picks in Telegram, for you and your friends' group.</p></div>
+<div class="page-head"><h1><%- icon('telegram', 'ic-lg') %> Telegram bot</h1><p class="muted">The same picks in Telegram, for you and your friends' group.</p></div>
 <div class="card">
 <% if (botUsername) { %><p><a class="btn" href="https://t.me/<%= botUsername %>">Open @<%= botUsername %> in Telegram</a></p><% } %>
 <h3>Commands</h3>

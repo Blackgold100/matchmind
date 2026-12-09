@@ -33,7 +33,7 @@ after(() => server.close());
 const get = (p, headers = {}) => realFetch(base + p, { headers, redirect: 'manual' });
 
 test('every page renders', async () => {
-  for (const p of ['/', '/?day=all', '/super-acca', '/safest-acca?legs=3', '/rollover', '/uefa', '/how-it-works', '/value', '/combos', '/results', '/leagues', '/bot']) {
+  for (const p of ['/', '/?day=all', '/super-acca', '/safest-acca?legs=3', '/rollover', '/uefa', '/how-it-works', '/value', '/combos', '/results', '/leagues', '/bot', '/accas']) {
     const r = await get(p);
     assert.strictEqual(r.status, 200, p);
     const html = await r.text();

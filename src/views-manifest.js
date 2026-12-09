@@ -6,6 +6,7 @@ const path = require('path');
 let found = 0;
 try {
   found = [
+    fs.readFileSync(path.join(__dirname, '..', 'views', 'accas.ejs')).length,
     fs.readFileSync(path.join(__dirname, '..', 'views', 'admin-telegram.ejs')).length,
     fs.readFileSync(path.join(__dirname, '..', 'views', 'bot.ejs')).length,
     fs.readFileSync(path.join(__dirname, '..', 'views', 'combos.ejs')).length,

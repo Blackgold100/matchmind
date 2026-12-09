@@ -1,9 +1,23 @@
 </main>
 <footer class="site-foot">
   <div class="wrap">
-    <p>Probabilities, not promises. Odds marked * are estimates: the free feed only carries 1X2 and Over/Under 2.5 prices. Bet only what you can afford to lose.</p>
-    <p class="muted">Data: football-data.co.uk<% if (updated) { %> · Updated <%= updated %> (Lagos time)<% } %></p>
+    <p><%- icon('info', 'ic-sm') %> Probabilities, not promises. Odds marked * are estimates. Bet only what you can afford to lose.</p>
+    <p class="muted">Data: football-data.co.uk and football-data.org<% if (updated) { %> · Updated <%= updated %> (Lagos time)<% } %></p>
   </div>
 </footer>
+</div>
+<nav class="tabbar" aria-label="Quick navigation">
+  <% TABS.forEach(function (t) { %>
+    <a href="<%= t[0] %>" class="tab <%= isActive(t[0]) ? 'active' : '' %>"><%- icon(t[1]) %><span><%= t[2] %></span></a>
+  <% }) %>
+  <details class="tab more">
+    <summary><%- icon('menu') %><span>More</span></summary>
+    <div class="more-sheet">
+      <% NAV.forEach(function (g) { g.items.forEach(function (it) { if (TABS.find(function (t) { return t[0] === it[0]; })) return; %>
+        <a href="<%= it[0] %>" class="<%= isActive(it[0]) ? 'active' : '' %>"><%- icon(it[1]) %> <%= it[2] %></a>
+      <% }) }) %>
+    </div>
+  </details>
+</nav>
 </body>
 </html>

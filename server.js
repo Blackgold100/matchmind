@@ -8,6 +8,8 @@ const data = require('./src/data');
 const picks = require('./src/picks');
 const telegram = require('./src/telegram');
 const db = require('./src/db');
+const { icon } = require('./src/icons');
+const nav = require('./src/nav');
 require('./src/views-manifest'); // makes Vercel bundle the templates
 
 const app = express();
@@ -58,6 +60,10 @@ app.use((req, res, next) => {
   res.locals.bookie = picks.bookie;
   res.locals.inTen = picks.inTen;
   res.locals.flag = picks.flag;
+  res.locals.icon = icon;
+  res.locals.NAV = nav.NAV;
+  res.locals.TABS = nav.TABS;
+  res.locals.isActive = nav.activeFor(req.path);
   res.locals.botUsername = process.env.TELEGRAM_BOT_USERNAME || '';
   res.locals.updated = (() => {
     const u = data.meta().updated_at;
@@ -81,13 +87,37 @@ app.get('/', (req, res) => {
     const games = preds.filter((p) => p.league === code);
     if (games.length) groups.push({ league: picks.leagueInfo(code), games });
   }
-  res.render('fixtures', { title: 'Fixtures', days, day: req.query.day === 'all' ? 'all' : day, groups, valueOnly: req.query.value === '1', total: preds.length });
+  const todays = picks.today(req.leagues);
+  const pickOfDay = todays.filter((p) => p.best_pick && p.quality >= 0.4).map((p) => p.best_pick).sort((a, b) => b.prob - a.prob)[0] || null;
+  const quick = {
+    pickOfDay,
+    safest: picks.safestAcca(picks.upcoming(req.leagues, 3), 3),
+    rollover: (picks.rollover(todays).slips || [])[0] || null,
+    superAcca: picks.superAcca(picks.upcoming(req.leagues, 4)),
+    games: todays.length,
+    valueCount: picks.valueBets(todays).length,
+  };
+  res.render('fixtures', { title: 'Today', days, day: req.query.day === 'all' ? 'all' : day, groups, valueOnly: req.query.value === '1', total: preds.length, quick });
 });
 
 app.get('/match/:id', (req, res) => {
   const p = data.predictions().find((x) => x.id === req.params.id);
   if (!p) return res.status(404).render('error', { title: 'Not found', message: 'That match is no longer in the upcoming list.' });
   res.render('match', { title: `${p.home} v ${p.away}`, p });
+});
+
+app.get('/accas', (req, res) => {
+  const todays = picks.today(req.leagues);
+  const uefa = picks.accaOfDay(picks.upcoming(['CL'], 3), 4);
+  const tiles = [
+    { href: '/super-acca', icon: 'trophy', name: 'Super Acca', tone: 'gold', blurb: 'Best pick from each league, 8–10 games', acca: picks.superAcca(picks.upcoming(req.leagues, 4)) },
+    { href: '/safest-acca', icon: 'shield', name: 'Safest Acca', tone: 'green', blurb: 'The 5 most likely picks', acca: picks.safestAcca(picks.upcoming(req.leagues, 3), 5) },
+    { href: '/rollover', icon: 'rollover', name: 'Rollover', tone: 'blue', blurb: 'Safest 2–4 games at 1.30–1.50', acca: (picks.rollover(todays).slips || [])[0] },
+    { href: '/combos', icon: 'bolt', name: 'Win combo', tone: 'red', blurb: 'Straight wins at 2.00–4.00', acca: (picks.winCombo(todays).slips || [])[0] },
+    { href: '/combos', icon: 'fire', name: 'Scorer combo', tone: 'orange', blurb: 'Anytime scorers at 2.50–6.00', acca: (picks.scorerCombo(todays).slips || [])[0] },
+    { href: '/uefa', icon: 'europe', name: 'UEFA Acca', tone: 'purple', blurb: 'Champions League, 4 games', acca: uefa },
+  ];
+  res.render('accas', { title: 'All slips', tiles });
 });
 
 app.get('/super-acca', (req, res) => {

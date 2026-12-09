@@ -1,5 +1,5 @@
 <%- include('partials/head') %>
-<div class="page-head"><h1>My leagues</h1><p class="muted">Your choice decides what every page shows. It is saved in this browser. (Telegram chats choose their own leagues with /leagues.)</p></div>
+<div class="page-head"><h1><%- icon('leagues', 'ic-lg') %> My leagues</h1><p class="muted">Your choice decides what every page shows. It is saved in this browser. (Telegram chats choose their own leagues with /leagues.)</p></div>
 <% if (saved) { %><p class="flash">Saved. Following <%= myLeagues.length %> league<%= myLeagues.length === 1 ? '' : 's' %>.</p><% } %>
 <form method="get" action="/leagues" class="toolbar"><input type="search" name="q" value="<%= q %>" placeholder="Search leagues or countries"><button class="btn ghost">Search</button></form>
 <form method="post" action="/leagues">
