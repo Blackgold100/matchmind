@@ -8,6 +8,7 @@ from __future__ import annotations
 import json
 import logging
 import sys
+from datetime import date
 
 import numpy as np
 
@@ -25,7 +26,7 @@ def cmd_backtest() -> None:
     calibrate.fit(bt.iloc[:half])
     test = bt.iloc[half:]
     # Uses the same functions as the live picks, so the test can't drift from the site.
-    rows = {"rollover": [], "safest": [], "super": [], "odds2": [], "odds3": []}
+    rows = {"rollover": [], "safest": [], "super": [], "odds2": [], "odds3": [], "long5": [], "long10": []}
     days: dict[str, list] = {}
     scores = {}
     raw_keys = [c[2:] for c in test.columns if c.startswith("p_")]
@@ -54,9 +55,18 @@ def cmd_backtest() -> None:
             if found:
                 won = all(backtest.outcome(l["market"], *scores[l["match_id"]]) for l in found[0]["legs"])
                 rows[f"odds{t}"].append((found[0]["combined_prob"], won))
+    dates = {d: date.fromisoformat(d) for d in sorted(days)}
+    for start in dates.values():
+        week = [p for d, day in dates.items() if 0 <= (day - start).days < config.LONG_SHOT_DAYS for p in days[d]]
+        for k in config.LONG_SHOTS:
+            acca = picks.long_shot(week, k)
+            if acca["legs"]:
+                won = all(backtest.outcome(l["market"], *scores[l["match_id"]]) for l in acca["legs"])
+                rows[f"long{k}"].append((acca["combined_prob"], won))
     labels = {"rollover": "Games rated 90%+ for at least 1 goal",
               "safest": "Safest Acca legs (80%+)", "super": "Super Acca legs (70%+)",
-              "odds2": "2 Odds slips (one a day)", "odds3": "3 Odds slips (one a day)"}
+              "odds2": "2 Odds slips (one a day)", "odds3": "3 Odds slips (one a day)",
+              "long5": "Long Shot 5 slips (one a day)", "long10": "Long Shot 10 slips (one a day)"}
     summary["picks"] = [{"key": k, "label": labels[k], "n": len(v), "won": int(sum(w for _, w in v)),
                          "hit": round(float(np.mean([w for _, w in v])), 3) if v else 0,
                          "expected": round(float(np.mean([p for p, _ in v])), 3) if v else 0}

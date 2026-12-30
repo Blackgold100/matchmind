@@ -528,6 +528,28 @@ def target_slip(preds: list[Prediction], target: str, options: int = 3) -> dict:
     return {"name": t["name"], "slips": slips, "odds_range": list(t["odds"]), "legs_range": list(t["legs"])}
 
 
+def long_shot(preds: list[Prediction], size: str) -> dict:
+    """Games from separate days in one slip: the safest pick of each day in turn, until the odds are reached."""
+    t = config.LONG_SHOTS[size]
+    by_day: dict[str, list[dict]] = {}
+    for p in preds:
+        leg = best_pick(p, t["min_leg"]) if p.quality >= 0.4 else None
+        if leg and leg["prob"] >= t["min_prob"]:
+            by_day.setdefault(p.local_kickoff.strftime("%Y-%m-%d"), []).append(leg)
+    days = [sorted(legs, key=lambda l: -l["prob"]) for _, legs in sorted(by_day.items())]
+    legs, est, teams = [], 1.0, set()
+    for turn in range(max((len(d) for d in days), default=0)):
+        for leg in sorted((d[turn] for d in days if len(d) > turn), key=lambda l: -l["prob"]):
+            if est < t["odds"] and len(legs) < t["max_legs"] and not teams & {leg["home"], leg["away"]}:
+                legs.append(leg)
+                teams |= {leg["home"], leg["away"]}
+                est *= leg["est"]
+    if est < t["odds"] or len({l["local_day"] for l in legs}) < 2:
+        legs = []
+    return _acca(sorted(legs, key=lambda l: l["kickoff"]), t["name"],
+                 "" if legs else "Not enough games on separate days yet.")
+
+
 def scorer_combo(preds: list[Prediction], options: int = 3) -> dict:
     """Anytime goalscorers from different games, 2-3 players, total odds 2.50-6.00."""
     per_match = [[l for l in p.scorers if l["prob"] >= config.SCORER_MIN_PROB][:2]

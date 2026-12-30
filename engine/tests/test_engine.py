@@ -1,5 +1,6 @@
 """Run from the engine/ folder:  python -m unittest discover tests"""
 import unittest
+from datetime import datetime, timedelta, timezone
 
 import pandas as pd
 
@@ -52,6 +53,19 @@ class OddsFree(unittest.TestCase):
         self.assertEqual(bare.best_pick["market"], priced.best_pick["market"])
         self.assertTrue(any(i["kind"] == "record" for i in bare.insights))
         self.assertTrue(any(i["kind"] == "shots" for i in bare.insights))
+
+
+    def test_long_shot_uses_separate_days(self):
+        start = datetime(2027, 1, 2, 15, tzinfo=timezone.utc)
+        preds = [picks.Prediction(id=f"{d}-{g}", league="E0", kickoff=start + timedelta(days=d), home=f"H{d}{g}", away=f"A{d}{g}" if g else "Same",
+                                  xg_home=1, xg_away=1, probs={"1": 0.55 + g / 100, "X": 0.25, "2": 0.20 - g / 100}, odds={}, top_scores=[], quality=1.0)
+                 for d in range(3) for g in range(3)]
+        slip = picks.long_shot(preds, "5")
+        self.assertEqual(len({l["local_day"] for l in slip["legs"]}), 3)
+        self.assertGreaterEqual(slip["combined_odds"], 5)
+        teams = [t for l in slip["legs"] for t in (l["home"], l["away"])]
+        self.assertEqual(len(teams), len(set(teams)))
+        self.assertEqual(picks.long_shot(preds[:3], "5")["legs"], [])
 
 
 if __name__ == "__main__":

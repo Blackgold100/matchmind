@@ -23,6 +23,7 @@ global.fetch = async (url, opts = {}) => {
 
 const app = require('../server');
 const picks = require('../src/picks');
+const data = require('../src/data');
 const telegram = require('../src/telegram');
 let server, base;
 
@@ -35,7 +36,7 @@ after(() => server.close());
 const get = (p, headers = {}) => realFetch(base + p, { headers, redirect: 'manual' });
 
 test('every page renders', async () => {
-  for (const p of ['/', '/?day=all', '/super-acca', '/safest-acca?legs=3', '/rollover', '/uefa', '/how-it-works', '/value', '/combos', '/results', '/leagues', '/bot', '/accas', '/odds', '/codes']) {
+  for (const p of ['/', '/?day=all', '/super-acca', '/safest-acca?legs=3', '/rollover', '/uefa', '/how-it-works', '/value', '/combos', '/results', '/leagues', '/bot', '/accas', '/odds', '/codes', '/long-shot']) {
     const r = await get(p);
     assert.strictEqual(r.status, 200, p);
     const html = await r.text();
@@ -102,6 +103,22 @@ test('2 and 3 odds slips: few games, right range, and real prices never change t
   assert.match(picks.plain({ market: '12/O2.5' }), /loses only on 0-0 or 1-1/);
 });
 
+test('one-day slips stay on one day; long shots use separate days and no team twice', () => {
+  const lg = data.leagues().leagues.map((l) => l.code);
+  const day = picks.today(lg);
+  const legDays = (a) => new Set(a.legs.map((l) => l.local_day)).size;
+  for (const a of [picks.safestAcca(day, 5), picks.superAcca(day)]) assert.ok(legDays(a) <= 1, a.name);
+  for (const size of ['5', '10']) {
+    const a = picks.longShot(lg, size);
+    if (!a.legs.length) continue;
+    assert.ok(legDays(a) >= 2, 'separate days');
+    const teams = a.legs.flatMap((l) => [l.home, l.away]);
+    assert.strictEqual(new Set(teams).size, teams.length);
+    assert.ok(a.legs.reduce((x, l) => x * l.est, 1) >= Number(size));
+    assert.ok(a.legs.every((l) => l.prob >= 0.5));
+  }
+});
+
 test('win combos use straight wins within the odds range', () => {
   const mk = (id, p1) => ({ id, league: 'E0', home: 'H' + id, away: 'A' + id, kickoff: new Date().toISOString(), quality: 1,
     odds: { '1': Math.round(100 / p1 * 0.95) / 100, X: 4, '2': 6 }, probs: { '1': p1, X: 0.2, '2': 0.1 } });
@@ -126,7 +143,7 @@ test('webhook rejects calls without the secret', async () => {
 });
 
 test('bot answers commands through the webhook', async () => {
-  for (const cmd of ['/start', '/help', '/today', '/superacca', '/safest 3', '/rollover', '/odds2', '/odds3', '/uefa', '/combos', '/scorers', '/results', '/acca', '/value', '/track', '/commands', '/codes', '/setcode ABC123 odds2', '/delcode odds2', 'hello', '/leagues', '/digest on', '/match arsenal', '/today@matchmind_test_bot']) {
+  for (const cmd of ['/start', '/help', '/today', '/superacca', '/safest 3', '/rollover', '/odds2', '/odds3', '/uefa', '/combos', '/scorers', '/results', '/acca', '/value', '/track', '/commands', '/codes', '/setcode ABC123 odds2', '/longshot', '/delcode odds2', 'hello', '/leagues', '/digest on', '/match arsenal', '/today@matchmind_test_bot']) {
     sent.length = 0;
     const update = { update_id: 1, message: { message_id: 1, text: cmd, chat: { id: 555, type: 'private', first_name: 'Zeeb' } } };
     const r = await realFetch(base + '/api/telegram', { method: 'POST',

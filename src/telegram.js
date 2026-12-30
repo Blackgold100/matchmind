@@ -52,7 +52,7 @@ async function send(chatId, text, extra = {}) {
 // ------------------------------------------------------------------ formatting
 function fmtLeg(l, showConf = false) {
   const conf = showConf && l.confidence ? ` ${CONF[l.confidence]}` : '';
-  return `${esc(l.home)} v ${esc(l.away)}\n   ➜ <b>${esc(picks.plain(l))}</b> · ${pct(l.prob)}${conf}\n   <i>Bet: ${esc(picks.bookie(l))} @${odds(l)}</i>`;
+  return `${esc(l.home)} v ${esc(l.away)}${l.when ? ` (${l.when})` : ''}\n   ➜ <b>${esc(picks.plain(l))}</b> · ${pct(l.prob)}${conf}\n   <i>Bet: ${esc(picks.bookie(l))} @${odds(l)}</i>`;
 }
 
 function fmtAcca(a) {
@@ -106,16 +106,19 @@ const HELP = `<b>MatchMind</b> — football predictions for you and your friends
 /match <i>team team</i> – full breakdown of one game (e.g. /match arsenal chelsea)
 /acca – the 4 strongest picks as one slip
 
-<b>Accas and combos</b>
-/superacca – best pick from each of your leagues (8–10 games)
+<b>One day only</b>
+/superacca – best pick from each of your leagues
 /safest – the 5 most likely picks (/safest 3 for three)
 /rollover – safest 2–4 game slip at 1.30–1.50 odds
 /odds2 – about 2 odds from 1–2 games
 /odds3 – about 3 odds from 1–3 games
 /combos – win combo, goalscorer combo and bet builders
 /scorers – most likely goalscorers
-/uefa – Champions League picks
 /codes – SportyBet codes to copy
+
+<b>Several days</b>
+/longshot – games on separate days, about 5 and 10 odds
+/uefa – Champions League picks
 
 <b>Results</b>
 /results – how our slips did
@@ -176,7 +179,7 @@ const commands = {
   },
 
   async superacca(ctx) {
-    const acca = picks.superAcca(picks.upcoming(ctx.leagues, 4));
+    const acca = picks.superAcca(picks.today(ctx.leagues));
     let text = fmtAcca(acca);
     for (const s of acca.split) text += `\n\n<b>${s.name}</b>: ${s.size} legs · odds ${s.combined_odds.toFixed(2)} · chance ${pct(s.combined_prob)}`;
     if (acca.split.length) text += '\n<i>Two smaller accas: one losing leg no longer sinks everything.</i>';
@@ -185,7 +188,7 @@ const commands = {
 
   async safest(ctx) {
     const n = Math.max(2, Math.min(10, parseInt(ctx.args, 10) || 5));
-    await send(ctx.chatId, fmtAcca(picks.safestAcca(picks.upcoming(ctx.leagues, 3), n)) + FOOT);
+    await send(ctx.chatId, fmtAcca(picks.safestAcca(picks.today(ctx.leagues), n)) + FOOT);
   },
 
   async rollover(ctx) {
@@ -200,6 +203,17 @@ const commands = {
 
   async odds2(ctx) { await sendTarget(ctx, '2'); },
   async odds3(ctx) { await sendTarget(ctx, '3'); },
+
+  async longshot(ctx) {
+    const shots = ['5', '10'].map((k) => [k, picks.longShot(ctx.leagues, k)]).filter(([, a]) => a.legs.length);
+    if (!shots.length) return send(ctx.chatId, 'Not enough games on separate days yet. Try again when more games are listed, or add leagues with /leagues.');
+    const bt = Object.fromEntries((data.backtest().picks || []).map((r) => [r.key, r]));
+    const parts = shots.map(([k, a]) => {
+      const t = bt[`long${k}`];
+      return fmtAcca({ ...a, legs: a.legs.map((l) => ({ ...l, when: `${l.local_day} ${l.local_time}` })) }) + (t ? `\n<i>On past games ${t.won} of ${t.n} landed (${pct(t.hit)}).</i>` : '');
+    });
+    await send(ctx.chatId, '<b>🚀 Long shots</b>: games on separate days. Most of these lose, so keep the stake small.\n\n' + parts.join('\n\n') + FOOT);
+  },
 
   async uefa(ctx) {
     const games = picks.upcoming(['CL'], 10);
@@ -264,7 +278,7 @@ const commands = {
     await send(ctx.chatId, lines.join('\n'));
   },
 
-  async acca(ctx) { await send(ctx.chatId, fmtAcca(picks.accaOfDay(picks.upcoming(ctx.leagues, 3))) + FOOT); },
+  async acca(ctx) { await send(ctx.chatId, fmtAcca(picks.accaOfDay(picks.today(ctx.leagues))) + FOOT); },
 
   async value(ctx) {
     const bets = picks.valueBets(picks.upcoming(ctx.leagues, 4)).slice(0, 12);
@@ -277,7 +291,7 @@ const commands = {
 
   async track(ctx) {
     const t = data.track().lists || {};
-    const names = { best: 'Match picks', super_acca: 'Super Acca legs', safest: 'Safest legs', rollover: 'Rollover', odds2: '2 Odds legs', odds3: '3 Odds legs', value: 'Value bets' };
+    const names = { best: 'Match picks', super_acca: 'Super Acca legs', safest: 'Safest legs', rollover: 'Rollover', odds2: '2 Odds legs', odds3: '3 Odds legs', long5: 'Long Shot 5 legs', long10: 'Long Shot 10 legs', value: 'Value bets' };
     const lines = ['<b>📊 Track record</b> (settled picks, ₦1,000 flat stakes)'];
     if (!Object.keys(t).length) lines.push('Nothing settled yet. Results arrive after each match day.');
     for (const [k, label] of Object.entries(names)) {
@@ -388,7 +402,7 @@ async function handleUpdate(update) {
 // ------------------------------------------------------------------ setup + digest
 const COMMAND_LIST = [
   ['today', "Today's games and best picks"], ['match', 'Breakdown of one game, e.g. /match arsenal'],
-  ['acca', '4 strongest picks as one slip'], ['superacca', 'Best pick from each league (8-10 games)'],
+  ['acca', '4 strongest picks as one slip'], ['superacca', 'Best pick from each league today'], ['longshot', 'Separate days, about 5 and 10 odds'],
   ['safest', 'Most likely picks (/safest 3)'], ['rollover', 'Safest slip at 1.30-1.50 odds'],
   ['odds2', 'About 2 odds from 1-2 games'], ['odds3', 'About 3 odds from 1-3 games'],
   ['combos', 'Win combo, scorer combo, bet builders'], ['scorers', 'Most likely goalscorers'],
@@ -414,7 +428,7 @@ async function sendDigest() {
     if (!preds.length) continue;
     const top = preds.filter((p) => p.best_pick).map((p) => p.best_pick).sort((a, b) => b.prob - a.prob).slice(0, 5);
     let text = '<b>☀️ Good morning — today\'s top picks</b>\n' + top.map((l) => `${flag(l.league)} ${fmtLeg(l, true)}`).join('\n');
-    if (weekendPrep) text += '\n\n' + fmtAcca(picks.superAcca(picks.upcoming(chat.leagues, 3)));
+    if (weekendPrep) text += '\n\n' + fmtAcca(picks.longShot(chat.leagues, '5'));
     text += '\n\n/today for every game' + FOOT;
     try { await send(chat.chat_id, text); sent += 1; } catch (e) { console.error('Digest failed for', chat.chat_id, e.message); }
   }

@@ -9,6 +9,7 @@ try {
     fs.readFileSync(path.join(__dirname, '..', 'views', 'accas.ejs')).length,
     fs.readFileSync(path.join(__dirname, '..', 'views', 'admin-telegram.ejs')).length,
     fs.readFileSync(path.join(__dirname, '..', 'views', 'bot.ejs')).length,
+    fs.readFileSync(path.join(__dirname, '..', 'views', 'longshot.ejs')).length,
     fs.readFileSync(path.join(__dirname, '..', 'views', 'codes.ejs')).length,
     fs.readFileSync(path.join(__dirname, '..', 'views', 'admin-codes.ejs')).length,
     fs.readFileSync(path.join(__dirname, '..', 'views', 'partials', 'codes.ejs')).length,

@@ -23,6 +23,12 @@
     <span class="quick-main"><%= quick.rollover.combined_odds.toFixed(2) %>* · <%= quick.rollover.size %> games</span>
     <span class="quick-sub">Lands <b><%= inTen(quick.rollover.combined_prob) %></b></span>
   </a><% } %>
+  <% if (quick.longShot.legs.length) { %>
+  <a class="quick tone-orange" href="/long-shot">
+    <span class="quick-label"><%- icon('rocket') %> Long shot</span>
+    <span class="quick-main"><%= quick.longShot.combined_odds.toFixed(2) %><%= quick.longShot.all_odds_real ? '' : '*' %> odds</span>
+    <span class="quick-sub"><%= quick.longShot.size %> games on separate days · <b><%= pct(quick.longShot.combined_prob) %></b> chance</span>
+  </a><% } %>
   <% if (quick.superAcca.legs.length) { %>
   <a class="quick tone-purple" href="/super-acca">
     <span class="quick-label"><%- icon('trophy') %> Super Acca</span>

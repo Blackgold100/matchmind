@@ -4,8 +4,8 @@ const picks = require('./picks');
 const db = require('./db');
 
 const SLIPS = { rollover: 'Rollover', safest: 'Safest Acca', super: 'Super Acca', odds2: '2 Odds', odds3: '3 Odds',
-  win: 'Win combo', scorer: 'Scorer combo', uefa: 'UEFA Acca', special: 'Special slip' };
-const ALIAS = { '2odds': 'odds2', '3odds': 'odds3', 2: 'odds2', 3: 'odds3', superacca: 'super', safestacca: 'safest', wincombo: 'win', scorercombo: 'scorer', scorers: 'scorer', roll: 'rollover' };
+  win: 'Win combo', scorer: 'Scorer combo', uefa: 'UEFA Acca', long5: 'Long Shot 5', long10: 'Long Shot 10', special: 'Special slip' };
+const ALIAS = { '2odds': 'odds2', '3odds': 'odds3', 2: 'odds2', 3: 'odds3', superacca: 'super', safestacca: 'safest', wincombo: 'win', scorercombo: 'scorer', scorers: 'scorer', roll: 'rollover', longshot: 'long5', longshot5: 'long5', longshot10: 'long10' };
 const slipKey = (s) => { const k = String(s || '').toLowerCase().replace(/[^a-z0-9]/g, ''); return SLIPS[k] ? k : ALIAS[k] || null; };
 
 // Accepts the code itself or a SportyBet share link.
@@ -20,7 +20,7 @@ const shareLink = (code) => `https://www.sportybet.com/ng/?shareCode=${encodeURI
 function currentSlip(key) {
   const lg = picks.defaultLeagues();
   const todays = picks.today(lg);
-  const made = { rollover: () => picks.rollover(todays).slips[0], safest: () => picks.safestAcca(picks.upcoming(lg, 3), 5), super: () => picks.superAcca(picks.upcoming(lg, 4)),
+  const made = { rollover: () => picks.rollover(todays).slips[0], safest: () => picks.safestAcca(todays, 5), super: () => picks.superAcca(todays), long5: () => picks.longShot(lg, '5'), long10: () => picks.longShot(lg, '10'),
     odds2: () => picks.targetSlip(todays, '2').slips[0], odds3: () => picks.targetSlip(todays, '3').slips[0], win: () => picks.winCombo(todays).slips[0],
     scorer: () => picks.scorerCombo(todays).slips[0], uefa: () => picks.accaOfDay(picks.upcoming(['CL'], 3), 4) }[key];
   return made ? made() : null;

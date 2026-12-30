@@ -1,0 +1,17 @@
+<%- include('partials/head') %>
+<div class="page-head"><h1><%- icon('rocket', 'ic-lg') %> Long shots</h1>
+<p class="muted">Games from separate days in one slip, up to <%= days %> days ahead. We take the strongest pick of each day in turn until the odds are reached. Chosen only on our own chances from match data.</p></div>
+<% shots.forEach(function (s) { %>
+<h2 class="section"><%= s.acca.name %></h2>
+<p class="muted">About <%= s.odds %> odds.<% if (s.test) { %> On past games <b><%= s.test.won %> of <%= s.test.n %></b> landed (<%= pct(s.test.hit) %>).<% } %></p>
+<%- include('partials/acca', { acca: s.acca }) %>
+<% }) %>
+<div class="card"><h3>Good to know</h3><ul class="plain-list">
+<li>These lose most of the time. Use a small stake you won't miss.</li>
+<li>Expect long losing runs. In our test, more than half of the Long Shot 10 wins came in one month, and in several months none landed.</li>
+<li>Both slips start with the same strongest picks, so if one loses early the other usually does too. Playing both is not a safety net.</li>
+<li>For games on one day only, see <a href="/accas">today's slips</a>, which land far more often.</li>
+<li>Later games can change: check team news and prices again before each day.</li>
+<li>Fewer games at slightly bigger odds landed more often in our tests than a long list of very safe ones at the same total.</li>
+</ul></div>
+<%- include('partials/foot') %>

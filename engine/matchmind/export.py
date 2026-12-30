@@ -188,7 +188,7 @@ def _track(log_rows: dict) -> dict:
     settled = [r for r in log_rows.values() if r["result"] in (True, False)]
     lists = {}
     for name in ("best", "super_acca", "safest", "rollover", "value", "win_combo", "scorer_combo",
-                 "builder", "uefa_acca", "scorers", "odds2", "odds3"):
+                 "builder", "uefa_acca", "scorers", "odds2", "odds3", "long5", "long10"):
         rows = [r for r in settled if r["list"] == name]
         if not rows:
             continue
@@ -238,14 +238,18 @@ def run() -> None:
     # Pick log: everything the site shows by default gets recorded, then settled later.
     rows = {f"{r['list']}|{r['match_id']}|{r['market']}": r for r in _read("picks_log.json", [])}
     soon = engine.upcoming(days=3)
-    default = engine.upcoming(config.DEFAULT_LEAGUES, days=3)
+    # Every slip uses one day's games, except the long shots, which mix separate days.
+    todays = engine.today(config.DEFAULT_LEAGUES)
+    week = engine.upcoming(config.DEFAULT_LEAGUES, days=config.LONG_SHOT_DAYS)
+    longs = {k: picks.long_shot(week, k) for k in config.LONG_SHOTS}
     _log_legs(rows, "best", [p.best_pick for p in soon if p.best_pick])
     _log_legs(rows, "value", [v for p in soon for v in p.value])
-    _log_legs(rows, "super_acca", picks.super_acca(default)["legs"])
-    _log_legs(rows, "safest", picks.safest_acca(default)["legs"])
-    ro = picks.rollover(engine.today(config.DEFAULT_LEAGUES))["slips"]
+    _log_legs(rows, "super_acca", picks.super_acca(todays)["legs"])
+    _log_legs(rows, "safest", picks.safest_acca(todays)["legs"])
+    ro = picks.rollover(todays)["slips"]
     _log_legs(rows, "rollover", ro[0]["legs"] if ro else [])
-    todays = engine.today(config.DEFAULT_LEAGUES)
+    for k, acca in longs.items():
+        _log_legs(rows, f"long{k}", acca["legs"])
     wc = picks.win_combo(todays)["slips"]
     sc = picks.scorer_combo(todays)["slips"]
     targets = {t: picks.target_slip(todays, t)["slips"] for t in config.TARGETS}
@@ -267,9 +271,11 @@ def run() -> None:
 
     # Whole slips: won only if every leg won.
     slips = {f"{x['name']}|{x['day']}": x for x in _read("slips_log.json", [])}
-    sa = picks.super_acca(default)
+    sa = picks.super_acca(todays)
     _log_slip(slips, "Super Acca", sa, "super_acca")
-    _log_slip(slips, "Safest Acca", picks.safest_acca(default), "safest")
+    _log_slip(slips, "Safest Acca", picks.safest_acca(todays), "safest")
+    for k, acca in longs.items():
+        _log_slip(slips, acca["name"], acca, f"long{k}")
     if ro:
         _log_slip(slips, "Rollover", ro[0], "rollover")
     if wc:
@@ -301,7 +307,7 @@ def run() -> None:
                            "min_prob": config.WIN_COMBO_MIN_PROB},
                    "scorer": {"odds": list(config.SCORER_COMBO_ODDS), "legs": list(config.SCORER_COMBO_LEGS),
                               "min_prob": config.SCORER_MIN_PROB},
-                   "targets": config.TARGETS},
+                   "targets": config.TARGETS, "long_shots": config.LONG_SHOTS, "long_shot_days": config.LONG_SHOT_DAYS},
         "thresholds": {"super_acca": config.SUPER_ACCA_MIN_PROB, "safest": config.SAFE_ACCA_MIN_PROB,
                        "rollover": config.ROLLOVER_MIN_PROB,
                        "rollover_odds": list(config.ROLLOVER_ODDS), "rollover_legs": list(config.ROLLOVER_LEGS), "value_edge": config.VALUE_MIN_EDGE,

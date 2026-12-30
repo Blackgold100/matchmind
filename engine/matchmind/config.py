@@ -123,6 +123,13 @@ TARGETS = {
     "2": {"name": "2 Odds", "odds": (1.90, 2.30), "legs": (1, 2), "min_prob": 0.50},
     "3": {"name": "3 Odds", "odds": (2.90, 3.60), "legs": (1, 3), "min_prob": 0.45},
 }
+# Slips that mix games from separate days (up to LONG_SHOT_DAYS ahead). In tests, fewer legs at
+# 1.50+ landed more often than many short-priced legs reaching the same total.
+LONG_SHOT_DAYS = 7
+LONG_SHOTS = {
+    "5": {"name": "Long Shot 5", "odds": 5, "min_leg": 1.50, "min_prob": 0.50, "max_legs": 10},
+    "10": {"name": "Long Shot 10", "odds": 10, "min_leg": 1.50, "min_prob": 0.50, "max_legs": 10},
+}
 SCORER_MIN_PROB = 0.35        # anytime-scorer legs
 SCORER_COMBO_ODDS = (2.50, 6.00)
 SCORER_COMBO_LEGS = (2, 3)

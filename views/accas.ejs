@@ -2,6 +2,9 @@
 <div class="page-head"><h1><%- icon('stack', 'ic-lg') %> All slips</h1>
 <p class="muted">Every ready-made slip in one place. Tap one to see the games.</p></div>
 <% if (codes.length) { %><h2 class="section"><%- icon('ticket') %> SportyBet codes</h2><%- include('partials/codes') %><% } %>
+<% groups.forEach(function (tiles, i) { %>
+<h2 class="section"><%= i ? 'Several days: long shots' : 'One day only' + (day ? ' · ' + day : '') %></h2>
+<p class="muted"><%= i ? 'Games from separate days in one slip. Bigger odds, but most of these lose.' : 'Every game is on the same day, so you know the result that night.' %></p>
 <div class="tile-grid">
 <% tiles.forEach(function (t) { const a = t.acca; %>
   <a class="tile tone-<%= t.tone %>" href="<%= t.href %>">
@@ -17,4 +20,5 @@
   </a>
 <% }) %>
 </div>
+<% }) %>
 <%- include('partials/foot') %>

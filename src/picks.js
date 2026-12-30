@@ -173,6 +173,33 @@ function targetSlip(preds, target, options = 3) {
   return { name: t.name, slips: bestSlips(perMatch, t.legs, t.odds, t.name, options), odds_range: t.odds, legs_range: t.legs };
 }
 
+// Games from separate days in one slip: the safest pick of each day in turn, until the odds are reached.
+// Mirrors long_shot() in engine/matchmind/picks.py.
+const LONG_MARKETS = ['1', '2', '1X', 'X2', 'O1.5', 'O2.5', 'U2.5', 'BTTS', 'NG'];
+const LONG_SHOTS = { 5: { name: 'Long Shot 5', odds: 5, min_leg: 1.5, min_prob: 0.5, max_legs: 10 }, 10: { name: 'Long Shot 10', odds: 10, min_leg: 1.5, min_prob: 0.5, max_legs: 10 } };
+const longShotDays = () => (data.meta().combos || {}).long_shot_days || 7;
+function longShot(leagues, size) {
+  const t = ((data.meta().combos || {}).long_shots || LONG_SHOTS)[size];
+  const byDay = {};
+  for (const p of upcoming(leagues, longShotDays())) {
+    if (p.quality < 0.4 || Date.parse(p.kickoff) <= Date.now()) continue;
+    const options = LONG_MARKETS.filter((m) => (p.probs[m] || 0) >= t.min_prob && estPrice(p, m) >= t.min_leg);
+    if (options.length) (byDay[p.local_date] = byDay[p.local_date] || []).push(leg(p, options.reduce((a, b) => (p.probs[b] > p.probs[a] ? b : a))));
+  }
+  const days = Object.keys(byDay).sort().map((d) => byDay[d].sort((a, b) => b.prob - a.prob));
+  const legs = [], teams = new Set();
+  let est = 1;
+  for (let turn = 0; turn < Math.max(0, ...days.map((d) => d.length)); turn++) {
+    for (const l of days.filter((d) => d.length > turn).map((d) => d[turn]).sort((a, b) => b.prob - a.prob)) {
+      if (est >= t.odds || legs.length >= t.max_legs || teams.has(l.home) || teams.has(l.away)) continue;
+      legs.push(l); teams.add(l.home); teams.add(l.away);
+      est *= l.est || l.odds;
+    }
+  }
+  const ok = est >= t.odds && new Set(legs.map((l) => l.local_day)).size >= 2;
+  return combine(ok ? legs.sort((a, b) => Date.parse(a.kickoff) - Date.parse(b.kickoff)) : [], t.name, ok ? '' : 'Not enough games on separate days yet.');
+}
+
 // Anytime goalscorers from different games.
 function scorerCombo(preds, options = 3) {
   const c = combosConfig().scorer;
@@ -319,5 +346,5 @@ function slipData(acca) {
       lg: (leagueInfo(l.league) || {}).name || '' })) };
 }
 
-module.exports = { LUCK, slipText, slipData, plain, bookie, inTen, flag, targetSlip, estPrice, winCombo, scorerCombo, topBuilders, topScorers, bestSlips, MARKETS, TZ, upcoming, today, findMatch, superAcca, safestAcca, rollover, accaOfDay,
+module.exports = { LUCK, slipText, slipData, plain, bookie, inTen, flag, longShot, longShotDays, targetSlip, estPrice, winCombo, scorerCombo, topBuilders, topScorers, bestSlips, MARKETS, TZ, upcoming, today, findMatch, superAcca, safestAcca, rollover, accaOfDay,
   valueBets, leagueInfo, defaultLeagues, validLeagues, combine, price, leg, localDate };

@@ -7,7 +7,8 @@ Football predictions for you and your friends: a website and a Telegram bot, run
 | Feature | Website | Telegram |
 | --- | --- | --- |
 | Win/draw/loss chances, goals markets, likely scores, form and a best pick for every game | **Fixtures**, match pages | `/today`, `/match arsenal chelsea` |
-| **Super Acca**: strongest pick from each of your leagues (70%+ each), 8–10 legs, with a split into two smaller accas | **Super Acca** | `/superacca` |
+| **Long shots**: the strongest pick of each day over the next week, about 5 or 10 odds. Every other slip uses one day's games only | **Long shots** | `/longshot` |
+| **Super Acca**: strongest pick from each of your leagues (70%+ each), up to 10 legs, with a split into two smaller accas | **Super Acca** | `/superacca` |
 | **Safest Acca**: the most likely leg in each game that still pays 1.10+ (80%+ each), 3–8 legs | **Safest Acca** | `/safest`, `/safest 3` |
 | **Rollover**: the safest 2–4 game slip with total odds of 1.30–1.50, found by testing every combination of today's safe picks (each 80%+), plus two backups on different games | **Rollover** | `/rollover` |
 | **2 & 3 Odds**: the most likely slip at about 2 odds (1–2 games) or 3 odds (1–3 games), from straight wins, over 2.5 and two-in-one bets (*home win and over 2.5*, *either team wins or over 2.5*) | **2 & 3 Odds** | `/odds2`, `/odds3` |

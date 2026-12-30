@@ -1,6 +1,6 @@
 <%- include('partials/head') %>
 <% const lists = track.lists || {}; const sum = results.summary || {};
-   const legNames = { best: 'Match picks', super_acca: 'Super Acca legs', safest: 'Safest legs', rollover: 'Rollover legs', win_combo: 'Win combo legs', scorer_combo: 'Scorer combo legs', builder: 'Bet builders', uefa_acca: 'UEFA Acca legs', scorers: 'Top goalscorer picks', odds2: '2 Odds legs', odds3: '3 Odds legs', value: 'Value bets' };
+   const legNames = { best: 'Match picks', super_acca: 'Super Acca legs', safest: 'Safest legs', rollover: 'Rollover legs', win_combo: 'Win combo legs', scorer_combo: 'Scorer combo legs', builder: 'Bet builders', uefa_acca: 'UEFA Acca legs', scorers: 'Top goalscorer picks', odds2: '2 Odds legs', odds3: '3 Odds legs', long5: 'Long Shot 5 legs', long10: 'Long Shot 10 legs', value: 'Value bets' };
    const mark = function (r) { return r === true ? '<span class="mk won">' + icon('check') + '</span>' : r === false ? '<span class="mk lost">' + icon('cross') + '</span>' : r === 'void' ? '<span class="mk void">–</span>' : '<span class="mk wait">' + icon('clock') + '</span>'; }; %>
 <div class="page-head"><h1><%- icon('results', 'ic-lg') %> Results</h1><p class="muted">Every slip is saved before kick-off (the first one shown each day) and marked won only if every game in it lands. Nothing is edited afterwards.</p></div>
 <div id="results-live" data-poll="<%= poll ? 1 : 0 %>">
