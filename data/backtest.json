@@ -242,6 +242,22 @@
    "won": 86,
    "hit": 0.32,
    "expected": 0.298
+  },
+  {
+   "key": "long5",
+   "label": "Long Shot 5 slips (one a day)",
+   "n": 319,
+   "won": 62,
+   "hit": 0.194,
+   "expected": 0.152
+  },
+  {
+   "key": "long10",
+   "label": "Long Shot 10 slips (one a day)",
+   "n": 318,
+   "won": 26,
+   "hit": 0.082,
+   "expected": 0.056
   }
  ],
  "picks_period": "Oct 2025 \u2013 Dec 2026",
