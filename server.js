@@ -7,6 +7,7 @@ const helmet = require('helmet');
 const data = require('./src/data');
 const picks = require('./src/picks');
 const telegram = require('./src/telegram');
+const { withLive } = require('./src/live');
 const db = require('./src/db');
 const { icon } = require('./src/icons');
 const nav = require('./src/nav');
@@ -170,8 +171,9 @@ app.get('/combos', (req, res) => {
     builders: picks.topBuilders(soon), scorers: picks.topScorers(soon), day: (todays[0] || {}).local_day || '' });
 });
 
-app.get('/results', (req, res) => {
-  res.render('results', { title: 'Results', results: data.results(), track: data.track(), bt: data.backtest() });
+app.get('/results', async (req, res) => {
+  const now = await withLive(data.results(), data.track());
+  res.render('results', { title: 'Results', ...now, bt: data.backtest() });
 });
 app.get('/track-record', (req, res) => res.redirect(301, '/results'));
 

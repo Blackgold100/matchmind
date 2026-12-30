@@ -40,6 +40,10 @@ jobs:
 
       - run: pip install -r engine/requirements.txt
 
+      - name: Save results from the live feed
+        continue-on-error: true   # the engine settles anything this misses
+        run: node src/settle.js
+
       - name: Build predictions
         working-directory: engine
         env:

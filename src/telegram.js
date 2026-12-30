@@ -4,6 +4,7 @@ const crypto = require('crypto');
 const picks = require('./picks');
 const db = require('./db');
 const data = require('./data');
+const { withLive } = require('./live');
 
 const TOKEN = () => process.env.TELEGRAM_BOT_TOKEN || '';
 const CONF = { strong: '🟢', moderate: '🟡', risky: '🔴' };
@@ -237,7 +238,8 @@ const commands = {
   },
 
   async results(ctx) {
-    const r = data.results();
+    const now = await withLive(data.results(), data.track());
+    const r = now.results;
     const sum = r.summary || {};
     const lines = ['<b>📊 How our slips did</b> (won only if every game lands)'];
     if (!Object.keys(sum).length) lines.push('No slips settled yet.');
@@ -249,8 +251,9 @@ const commands = {
       const pr = s.progress;
       const status = s.result === null && pr ? ` · ${pr.won}/${s.legs.length} landed, ${pr.to_play} to play` : '';
       lines.push(`${mark(s.result)} ${esc(s.name)} · ${s.day} · odds ${s.odds.toFixed(2)} · ${s.legs.map((l) => mark(l.result)).join('')}${status}`);
+      for (const l of s.legs.filter((x) => x.live)) lines.push(`   🔴 ${esc(l.home)} ${l.live.score} ${esc(l.away)} (${esc(l.live.clock)}): ${esc(picks.plain(l))}`);
     }
-    const sc = (data.track().scorers || []).slice(0, 8);
+    const sc = (now.track.scorers || []).slice(0, 8);
     if (sc.length) {
       lines.push('\n<b>Latest goalscorer picks</b>');
       for (const l of sc) lines.push(`${mark(l.result)} ${esc(l.player)} (${esc(l.home)} v ${esc(l.away)}) · ${pct(l.prob)}${l.score ? ' · ' + l.score : ''}`);

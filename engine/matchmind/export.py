@@ -172,7 +172,7 @@ def _results(slips: dict, rows: dict) -> dict:
             r = rows.get(k)
             if r:
                 legs.append({k2: r.get(k2) for k2 in ("home", "away", "market", "short", "label", "prob",
-                                                       "odds", "odds_real", "result", "score", "player",
+                                                       "odds", "odds_real", "result", "score", "player", "team", "side",
                                                        "kickoff", "league")})
         won = sum(1 for l in legs if l["result"] is True)
         lost = sum(1 for l in legs if l["result"] is False)

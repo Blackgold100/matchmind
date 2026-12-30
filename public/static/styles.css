@@ -256,3 +256,5 @@ body.app { display: grid; grid-template-columns: 240px 1fr; min-height: 100vh; }
 .share-row .btn { display: inline-flex; align-items: center; gap: 6px; font-size: 14px; }
 .btn-wa { background: #25d366; color: #052e16; }
 .luck { margin: 10px 0 0; font-size: 12.5px; font-weight: 700; font-style: italic; letter-spacing: .04em; color: var(--amber); text-transform: uppercase; }
+.live-leg { flex-basis: 100%; font-size: 14px; }
+.live-tag { color: var(--red); font-size: 11px; letter-spacing: .5px; margin-right: 4px; }

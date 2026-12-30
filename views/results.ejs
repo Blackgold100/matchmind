@@ -3,16 +3,18 @@
    const legNames = { best: 'Match picks', super_acca: 'Super Acca legs', safest: 'Safest legs', rollover: 'Rollover legs', win_combo: 'Win combo legs', scorer_combo: 'Scorer combo legs', builder: 'Bet builders', uefa_acca: 'UEFA Acca legs', scorers: 'Top goalscorer picks', odds2: '2 Odds legs', odds3: '3 Odds legs', value: 'Value bets' };
    const mark = function (r) { return r === true ? '<span class="mk won">' + icon('check') + '</span>' : r === false ? '<span class="mk lost">' + icon('cross') + '</span>' : r === 'void' ? '<span class="mk void">–</span>' : '<span class="mk wait">' + icon('clock') + '</span>'; }; %>
 <div class="page-head"><h1><%- icon('results', 'ic-lg') %> Results</h1><p class="muted">Every slip is saved before kick-off (the first one shown each day) and marked won only if every game in it lands. Nothing is edited afterwards.</p></div>
+<div id="results-live" data-poll="<%= poll ? 1 : 0 %>">
 
 <% const live = (results.slips || []).filter(function (s) { return s.result === null && s.progress && (s.progress.won + s.progress.lost + s.progress.void) > 0; });
    const waiting = (results.slips || []).filter(function (s) { return s.result === null && s.progress && (s.progress.won + s.progress.lost + s.progress.void) === 0; }); %>
 <% if (live.length || waiting.length) { %>
 <div class="card"><h3><%- icon('clock') %> In progress</h3>
-<p class="muted">Updated as each game ends (about every 2 hours in the afternoon and evening). A slip is marked won once every game has landed, and lost as soon as one fails.</p>
+<p class="muted">Updates by itself within a few minutes of full time. Romania, Poland, Switzerland and Scottish Leagues One and Two take longer. A slip is marked won once every game has landed, and lost as soon as one fails.</p>
 <% live.concat(waiting).forEach(function (s) { const pr = s.progress; %>
 <div class="progress-row"><b><%= s.name %></b> · <%= s.day %> · odds <%= s.odds.toFixed(2) %><%= s.all_odds_real ? '' : '*' %>
   <span class="progress-legs"><% s.legs.forEach(function (l) { %><%- mark(l.result) %><% }) %></span>
-  <span class="sub"><%= pr.won %> won · <%= pr.to_play %> still to play<%= pr.void ? ' · ' + pr.void + ' void' : '' %></span></div>
+  <span class="sub"><%= pr.won %> won · <%= pr.to_play %> still to play<%= pr.void ? ' · ' + pr.void + ' void' : '' %></span>
+  <% s.legs.filter(function (l) { return l.live; }).forEach(function (l) { %><span class="live-leg"><b class="live-tag">LIVE</b> <%= l.home %> <b><%= l.live.score %></b> <%= l.away %> <span class="sub"><%= l.live.clock %> · needs: <%= plain(l) %></span></span><% }) %></div>
 <% }) %></div>
 <% } %>
 <div class="card"><h3><%- icon('trophy') %> How the slips did</h3>
@@ -25,20 +27,21 @@
 <h2 class="section">Slip by slip</h2>
 <% if (!(results.slips || []).length) { %><p class="empty">No slips saved yet.</p><% } %>
 <% (results.slips || []).forEach(function (s) { %>
-<details class="slip">
+<details class="slip" data-key="<%= s.name %>|<%= s.day %>">
   <summary><span class="slip-mark"><%- mark(s.result) %></span> <b><%= s.name %></b> · <%= s.day %> · <% if (s.progress && s.result === null) { %><%= s.progress.won %>/<%= s.legs.length %> landed so far<% } else { %><%= s.legs.length %> games<% } %> · odds <%= s.odds.toFixed(2) %><%= s.all_odds_real ? '' : '*' %> · chance <%= pct(s.prob) %></summary>
   <table class="tr">
-  <% s.legs.forEach(function (l) { %><tr><td><%- mark(l.result) %></td><td><%= l.home %> v <%= l.away %></td><td><%= plain(l) %></td><td><%= pct(l.prob) %></td><td><%= l.score || '–' %></td></tr><% }) %>
+  <% s.legs.forEach(function (l) { %><tr><td><%- mark(l.result) %></td><td><%= l.home %> v <%= l.away %></td><td><%= plain(l) %></td><td><%= pct(l.prob) %></td><td><%= l.live ? l.live.score + ' (' + l.live.clock + ')' : l.score || '–' %></td></tr><% }) %>
   </table>
 </details>
 <% }) %>
 
 <div class="card"><h3><%- icon('fire') %> Goalscorer picks</h3>
-<p class="muted">The day's 10 most likely scorers, plus every player in a scorer combo or bet builder. Marked when the player's goal tally updates after the match, usually within a few hours.</p>
+<p class="muted">The day's 10 most likely scorers, plus every player in a scorer combo or bet builder. Marked within a few minutes of full time when the goalscorer list is complete, otherwise within a few hours.</p>
 <% const sc = track.scorers || []; if (!sc.length) { %><p class="empty">No goalscorer picks saved yet. They're saved before kick-off, starting with the next games that have scorer data.</p><% } else { %>
 <table class="tr"><tr><th></th><th>Player</th><th>Game</th><th>Chance</th><th>Score</th></tr>
-<% sc.forEach(function (l) { %><tr><td><%- mark(l.result) %></td><td><b><%= l.player %></b><% if (String(l.market).startsWith('BB:')) { %><br><span class="sub"><%= l.team %> to win too</span><% } %></td><td><%= l.home %> v <%= l.away %><br><span class="sub"><%= league(l.league).name %> · <%= new Date(l.kickoff).toLocaleDateString('en-GB', { day: '2-digit', month: 'short' }) %></span></td><td><%= pct(l.prob) %></td><td><%= l.score || '–' %></td></tr><% }) %>
+<% sc.forEach(function (l) { %><tr><td><%- mark(l.result) %></td><td><b><%= l.player %></b><% if (String(l.market).startsWith('BB:')) { %><br><span class="sub"><%= l.team %> to win too</span><% } %></td><td><%= l.home %> v <%= l.away %><br><span class="sub"><%= league(l.league).name %> · <%= new Date(l.kickoff).toLocaleDateString('en-GB', { day: '2-digit', month: 'short' }) %></span></td><td><%= pct(l.prob) %></td><td><%= l.live ? l.live.score + ' (' + l.live.clock + ')' : l.score || '–' %></td></tr><% }) %>
 </table><% } %></div>
+</div>
 
 <div class="card"><h3>Single picks</h3>
 <% if (!Object.keys(lists).length) { %><p class="empty">Nothing settled yet.</p><% } else { %>
@@ -55,4 +58,5 @@
 <% (bt.picks || []).forEach(function (r) { %><tr><td><%= r.label %></td><td><%= r.won.toLocaleString() %>/<%= r.n.toLocaleString() %> won (<%= pct(r.hit) %>, expected <%= pct(r.expected) %>)</td></tr><% }) %>
 <% Object.keys(vb).forEach(function (mk) { const v = vb[mk]; %><tr><td>Value bets: <%= mkName[mk] || mk %> <span class="muted">(switched off)</span></td><td class="<%= v.roi >= 0 ? 'won' : 'lost' %>"><%= v.roi >= 0 ? '+' : '' %><%= (v.roi * 100).toFixed(1) %>% return over <%= v.bets %> bets</td></tr><% }) %>
 </table></div><% } %>
+<script src="/static/live.js" defer></script>
 <%- include('partials/foot') %>

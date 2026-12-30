@@ -125,6 +125,10 @@ Thresholds (70% Super Acca, 80% Safest, Rollover legs 80%+ at 1.30–1.50 total 
 | `VERCEL_DEPLOY_HOOK` | GitHub secret, optional | Forces a redeploy after each data update |
 | `FOOTBALL_DATA_ORG_KEY` | GitHub secret, recommended | Free key from football-data.org: fixtures days ahead for EPL, Championship, Bundesliga, Serie A, La Liga, Ligue 1, Eredivisie, Liga Portugal and Brazil |
 
+## Live results
+
+`src/live.js` fills in anything still waiting on the Results page and in `/results` from ESPN's public scoreboard, normally within a few minutes of full time. The page refreshes itself every minute while games are on. The update workflow saves the same results with `src/settle.js` before the engine runs. The feed is free, needs no key and is unofficial, so it could change; if it fails, the site shows the last saved results. It doesn't cover Romania, Poland, Switzerland or Scottish Leagues One and Two.
+
 ## Goalscorers
 
 `engine/matchmind/players.py` uses football-data.org's free season scorer lists. A player's chance to score = how often he plays × (1 − e^(−his share of his team's league goals × his team's expected goals)). Bet builders work this out inside the predicted score grid. Scorer picks are settled by comparing the player's season tally before and after the match (voided if his team played another league game in between). Champions League scorer picks are settled the same way using the Champions League scorer list. Player shots on target are not offered: no free source publishes them.

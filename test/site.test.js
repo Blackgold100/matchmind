@@ -8,6 +8,7 @@ delete process.env.DATABASE_URL;
 
 // Capture calls to the Telegram API instead of sending them.
 const sent = [];
+let feed = []; // games the fake live-score feed returns
 const realFetch = global.fetch;
 global.fetch = async (url, opts = {}) => {
   if (String(url).startsWith('https://api.telegram.org/')) {
@@ -16,6 +17,7 @@ global.fetch = async (url, opts = {}) => {
     const result = method === 'getMe' ? { username: 'matchmind_test_bot' } : method === 'getWebhookInfo' ? { url: '' } : true;
     return { ok: true, status: 200, json: async () => ({ ok: true, result }) };
   }
+  if (String(url).startsWith('https://site.api.espn.com/')) return { ok: true, status: 200, json: async () => ({ events: feed }) };
   return realFetch(url, opts);
 };
 
@@ -150,4 +152,40 @@ test('digest cron is protected', async () => {
   assert.strictEqual((await get('/api/cron/digest')).status, 401);
   const ok = await get('/api/cron/digest', { 'user-agent': 'vercel-cron/1.0' });
   assert.strictEqual(ok.status, 200);
+});
+
+// ------------------------------------------------------------------ live results
+const live = require('../src/live');
+const ago = (min) => new Date(Date.now() - min * 60e3).toISOString();
+const game = (home, away, hg, ag, name, details = [], min = 115) => ({ date: ago(min),
+  status: { type: { state: name === 'STATUS_FULL_TIME' || name === 'STATUS_FINAL_AET' ? 'post' : 'in', completed: name !== 'STATUS_SECOND_HALF', name, shortDetail: name === 'STATUS_SECOND_HALF' ? "67'" : 'FT' } },
+  competitions: [{ competitors: [{ homeAway: 'home', score: String(hg), team: { id: '1', displayName: home } }, { homeAway: 'away', score: String(ag), team: { id: '2', displayName: away } }], details }] });
+const goal = (team, player, extra = {}) => ({ scoringPlay: true, team: { id: team }, athletesInvolved: [{ displayName: player }], ...extra });
+const pick = (home, away, market, extra = {}) => ({ home, away, market, league: 'E0', kickoff: ago(115), prob: 0.6, odds: 2, result: null, score: null, ...extra });
+
+test('live feed settles finished games, shows games in play and leaves the rest alone', async () => {
+  feed = [game('Manchester United', 'Sunderland', 2, 1, 'STATUS_FULL_TIME', [goal('1', 'Bryan Mbeumo'), goal('1', 'Luke O\'Nien', { ownGoal: true }), goal('2', 'Brian Brobbey')]),
+    game('Manchester City', 'Fulham', 0, 0, 'STATUS_SECOND_HALF'), game('Leeds United', 'Everton', 3, 2, 'STATUS_FINAL_AET')];
+  const slip = (name, legs) => ({ name, day: 'd', odds: 2, prob: 0.5, result: null, legs });
+  const res = { summary: { A: { slips: 1, won: 1, hit_rate: 1, expected: 0.5, profit_per_1000: 1000 } }, slips: [
+    slip('A', [pick('Man United', 'Sunderland', '1/O2.5')]), slip('B', [pick('Man United', 'Sunderland', 'X2'), pick('Man City', 'Fulham', '1')]),
+    slip('C', [pick('Man United', 'Sunderland', '1'), pick('Man City', 'Fulham', '1')]), slip('D', [pick('Leeds', 'Everton', '1')])] };
+  const before = JSON.stringify(res);
+  const r = await live.withLive(res, { scorers: [pick('Man United', 'Sunderland', 'SC:1', { player: 'Bryan Mbeumo', side: 'home' }),
+    pick('Man United', 'Sunderland', 'SC:2', { player: 'Luke O\'Nien', side: 'home' })] });
+  assert.deepStrictEqual(r.results.slips.map((s) => s.result), [true, false, null, null]);
+  assert.strictEqual(r.results.slips[2].legs[1].live.score, '0-0');
+  assert.strictEqual(r.results.slips[2].progress.to_play, 1);
+  assert.deepStrictEqual(r.track.scorers.map((s) => s.result), [true, false], 'an own goal is not a goal for the scorer');
+  assert.deepStrictEqual([r.results.summary.A.slips, r.results.summary.A.won, r.results.summary.B.profit_per_1000], [2, 2, -1000]);
+  assert.strictEqual(r.poll, true);
+  assert.strictEqual(JSON.stringify(res), before, 'saved data is never changed');
+});
+
+test('live settling agrees with the engine on every market', () => {
+  const cases = { '1': [1, 0], '1X': [1, 1], X2: [0, 1], 12: [2, 1], 'O1.5': [1, 1], 'U3.5': [2, 1], BTTS: [1, 1], NG: [3, 0], 'H0.5': [1, 0], 'A0.5': [0, 1], '1+O2.5': [2, 1], '12/O2.5': [1, 0] };
+  for (const [m, [h, a]] of Object.entries(cases)) assert.strictEqual(live.hit(m, h, a), true, m);
+  assert.strictEqual(live.hit('12/O2.5', 1, 1), false);
+  assert.strictEqual(live.hit('1+O2.5', 1, 0), false);
+  assert.strictEqual(live.hit('unknown', 1, 0), null);
 });

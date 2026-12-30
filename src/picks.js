@@ -236,7 +236,7 @@ function validLeagues(codes) {
 // Plain-English description of a pick, with team names.
 function plain(l) {
   const h = l.home, a = l.away;
-  if (String(l.market).startsWith('SC:')) return `${l.player} to score (${l.team})`;
+  if (String(l.market).startsWith('SC:')) return `${l.player} to score${l.team ? ` (${l.team})` : ''}`;
   if (String(l.market).startsWith('BB:')) return `${l.team} win & ${l.player} scores`;
   return ({
     '1': `${h} to win`, '2': `${a} to win`, X: 'Draw',
