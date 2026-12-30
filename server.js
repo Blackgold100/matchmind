@@ -115,6 +115,8 @@ app.get('/accas', (req, res) => {
     { href: '/super-acca', icon: 'trophy', name: 'Super Acca', tone: 'gold', blurb: 'Best pick from each league, 8–10 games', acca: picks.superAcca(picks.upcoming(req.leagues, 4)) },
     { href: '/safest-acca', icon: 'shield', name: 'Safest Acca', tone: 'green', blurb: 'The 5 most likely picks', acca: picks.safestAcca(picks.upcoming(req.leagues, 3), 5) },
     { href: '/rollover', icon: 'rollover', name: 'Rollover', tone: 'blue', blurb: 'Safest 2–4 games at 1.30–1.50', acca: (picks.rollover(todays).slips || [])[0] },
+    { href: '/odds', icon: 'ticket', name: '2 Odds', tone: 'green', blurb: 'About 2 odds from 1–2 games', acca: picks.targetSlip(todays, '2').slips[0] },
+    { href: '/odds', icon: 'ticket', name: '3 Odds', tone: 'orange', blurb: 'About 3 odds from 1–3 games', acca: picks.targetSlip(todays, '3').slips[0] },
     { href: '/combos', icon: 'bolt', name: 'Win combo', tone: 'red', blurb: 'Straight wins at 2.00–4.00', acca: (picks.winCombo(todays).slips || [])[0] },
     { href: '/combos', icon: 'fire', name: 'Scorer combo', tone: 'orange', blurb: 'Anytime scorers at 2.50–6.00', acca: (picks.scorerCombo(todays).slips || [])[0] },
     { href: '/uefa', icon: 'europe', name: 'UEFA Acca', tone: 'purple', blurb: 'Champions League, 4 games', acca: uefa },
@@ -133,6 +135,13 @@ app.get('/safest-acca', (req, res) => {
 
 app.get('/rollover', (req, res) => {
   res.render('rollover', { title: 'Rollover', r: picks.rollover(picks.today(req.leagues)) });
+});
+
+app.get('/odds', (req, res) => {
+  const todays = picks.today(req.leagues);
+  const bt = Object.fromEntries((data.backtest().picks || []).map((r) => [r.key, r]));
+  res.render('targets', { title: '2 & 3 Odds', day: (todays[0] || {}).local_day || '',
+    targets: ['2', '3'].map((t) => ({ ...picks.targetSlip(todays, t), test: bt[`odds${t}`] })) });
 });
 
 app.get('/uefa', (req, res) => {

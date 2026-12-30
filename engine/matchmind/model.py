@@ -10,8 +10,10 @@ with the Dixon-Coles adjustment (rho) for the low scores 0-0, 1-0, 0-1 and 1-1, 
 plain Poisson gets wrong. Recent matches count more (exponential time decay), and a
 small ridge penalty pulls teams with little data toward the league average.
 
-Where expected goals (xG) exist, the attack/defence fit uses a blend of real goals and
-xG, because xG is a steadier signal of team strength than the goals actually scored.
+The attack/defence fit uses a blend of real goals, shots on target (turned into goals at
+the league's usual conversion rate) and expected goals (xG) wherever the feed has them.
+They are steadier signals of team strength than the goals actually scored. No bookmaker
+prices are used anywhere in the model.
 """
 from __future__ import annotations
 
@@ -25,7 +27,8 @@ from scipy.special import gammaln
 MAX_GOALS = 10
 DECAY_PER_DAY = 0.0025      # a match a year ago counts ~40% as much as today's
 RIDGE = 0.05                # pull toward league average for thin data
-XG_WEIGHT = 0.4             # share of xG in the blended goal signal (where xG exists)
+XG_WEIGHT = 0.25            # share of xG in the blended goal signal (where xG exists)
+SOT_WEIGHT = 0.5            # share of shots on target (where they exist); best in the walk-forward test
 MIN_MATCHES = 60            # a league needs this many results to be modelled
 
 
@@ -116,10 +119,21 @@ def fit_league(results: pd.DataFrame, league: str, as_of: pd.Timestamp | None = 
     hxg = df["hxg"].to_numpy(float)
     axg = df["axg"].to_numpy(float)
     has_xg = ~np.isnan(hxg) & ~np.isnan(axg)
-    hs = np.where(has_xg, (1 - XG_WEIGHT) * hg + XG_WEIGHT * np.nan_to_num(hxg), hg)
-    as_ = np.where(has_xg, (1 - XG_WEIGHT) * ag + XG_WEIGHT * np.nan_to_num(axg), ag)
+    hst = df["hst"].to_numpy(float) if "hst" in df else np.full(len(df), np.nan)
+    ast = df["ast"].to_numpy(float) if "ast" in df else np.full(len(df), np.nan)
+    has_sot = ~np.isnan(hst) & ~np.isnan(ast)
+    shots = (w * (hst + ast))[has_sot].sum()
+    per_shot = (w * (hg + ag))[has_sot].sum() / shots if shots > 0 else 0.0
+    wx = np.where(has_xg, XG_WEIGHT, 0.0)
+    ws = np.where(has_sot, SOT_WEIGHT, 0.0)
 
-    low = (hg <= 1) & (ag <= 1)
+    def signal(goals, xg, sot):
+        return (1 - wx - ws) * goals + wx * np.nan_to_num(xg) + ws * per_shot * np.nan_to_num(sot)
+
+    hs, as_ = signal(hg, hxg, hst), signal(ag, axg, ast)
+    s00, s01 = (hg == 0) & (ag == 0), (hg == 0) & (ag == 1)
+    s10, s11 = (hg == 1) & (ag == 0), (hg == 1) & (ag == 1)
+    pull = RIDGE * w.sum() / len(w)
 
     def unpack(p):
         att = p[:n] - p[:n].mean()
@@ -131,14 +145,22 @@ def fit_league(results: pd.DataFrame, league: str, as_of: pd.Timestamp | None = 
         lam = np.exp(base + home + att[hi] + dfn[ai])
         mu = np.exp(base + att[ai] + dfn[hi])
         # Poisson log-likelihood on the blended signal (gamma form allows non-integers).
-        ll = hs * np.log(lam) - lam - gammaln(hs + 1) + as_ * np.log(mu) - mu - gammaln(as_ + 1)
-        ll = ll + np.where(low, np.log(_tau(hg, ag, lam, mu, rho)), 0.0)
-        return -(w * ll).sum() + RIDGE * (np.sum(att ** 2) + np.sum(dfn ** 2)) * w.sum() / len(w)
+        t = _tau(hg, ag, lam, mu, rho)
+        ll = hs * np.log(lam) - lam - gammaln(hs + 1) + as_ * np.log(mu) - mu - gammaln(as_ + 1) + np.log(t)
+        # Exact slopes, so the fit takes milliseconds instead of seconds.
+        g_lam = w * (hs - lam + (s01 * lam * rho - s00 * lam * mu * rho) / t)
+        g_mu = w * (as_ - mu + (s10 * mu * rho - s00 * lam * mu * rho) / t)
+        g_rho = w * (s01 * lam + s10 * mu - s00 * lam * mu - s11) / t
+        g_att = np.bincount(hi, g_lam, n) + np.bincount(ai, g_mu, n) - 2 * pull * att
+        g_dfn = np.bincount(ai, g_lam, n) + np.bincount(hi, g_mu, n) - 2 * pull * dfn
+        grad = np.concatenate([g_att - g_att.mean(), g_dfn - g_dfn.mean(),
+                               [(g_lam + g_mu).sum(), g_lam.sum(), g_rho.sum()]])
+        return -(w * ll).sum() + pull * (np.sum(att ** 2) + np.sum(dfn ** 2)), -grad
 
     base0 = float(np.log(max((hg.sum() + ag.sum()) / (2 * len(hg)), 0.3)))
     x0 = np.concatenate([np.zeros(2 * n), [base0, 0.25, -0.05]])
     bounds = [(-3, 3)] * (2 * n) + [(-2, 2), (-1, 1), (-0.3, 0.3)]
-    res = minimize(nll, x0, method="L-BFGS-B", bounds=bounds, options={"maxiter": 500})
+    res = minimize(nll, x0, jac=True, method="L-BFGS-B", bounds=bounds, options={"maxiter": 500})
     att, dfn, base, home, rho = unpack(res.x)
 
     recent = {}

@@ -15,7 +15,7 @@ from . import backtest, calibrate, config, picks
 
 
 def cmd_backtest() -> None:
-    bt = backtest.run(leagues=config.DEFAULT_LEAGUES)
+    bt = backtest.run()
     bt.to_csv(config.DATA_DIR / "backtest.csv", index=False)
     summary = backtest.evaluate(bt)
 
@@ -24,27 +24,40 @@ def cmd_backtest() -> None:
     half = len(bt) // 2
     calibrate.fit(bt.iloc[:half])
     test = bt.iloc[half:]
-    rows = {"rollover": [], "safest": [], "super": []}
-    for _, r in test.iterrows():
-        raw = {k[2:]: r[k] for k in r.index if k.startswith("p_")}
-        goal = calibrate.apply({k: raw[k] for k in picks.GOAL_MARKETS if k in raw})
-        oneX2 = backtest.blend(raw, picks.markets.implied_probs(r), picks.MODEL_WEIGHT_1X2)
-        probs = {**raw, **goal, **oneX2, "1X": oneX2["1"] + oneX2["X"], "X2": oneX2["X"] + oneX2["2"]}
-        probs = {k: min(max(v, 1 - picks.PROB_CAP), picks.PROB_CAP) for k, v in probs.items()}
-        if probs["O0.5"] >= 0.90:
-            rows["rollover"].append((probs["O0.5"], backtest.outcome("O0.5", r.hg, r.ag)))
-        safe = max(picks.SAFE_MARKETS, key=lambda m: probs.get(m, 0))
-        if probs[safe] >= config.SAFE_ACCA_MIN_PROB:
-            rows["safest"].append((probs[safe], backtest.outcome(safe, r.hg, r.ag)))
-        cands = [(probs[m], m) for m in picks.BEST_PICK_MARKETS
-                 if 1 + (1 / probs[m] - 1) * picks.BOOKIE_CUT >= config.MIN_PICK_ODDS]
-        if cands:
-            p, m = max(cands)
-            if p >= config.SUPER_ACCA_MIN_PROB:
-                rows["super"].append((p, backtest.outcome(m, r.hg, r.ag)))
+    # Uses the same functions as the live picks, so the test can't drift from the site.
+    rows = {"rollover": [], "safest": [], "super": [], "odds2": [], "odds3": []}
+    days: dict[str, list] = {}
+    scores = {}
+    raw_keys = [c[2:] for c in test.columns if c.startswith("p_")]
+    test_raw = test[[f"p_{k}" for k in raw_keys]].to_numpy()
+    for i, r in enumerate(test.itertuples(index=False)):
+        raw = dict(zip(raw_keys, test_raw[i]))
+        p = picks.Prediction(id=str(i), league=r.league, kickoff=r.kickoff.to_pydatetime(), home=r.home, away=r.away,
+                             xg_home=0, xg_away=0, probs=picks.final_probs(raw), odds={}, top_scores=[],
+                             quality=r.quality)
+        if p.quality < 0.4:
+            continue
+        scores[p.id] = (r.hg, r.ag)
+        if p.probs["O0.5"] >= 0.90:
+            rows["rollover"].append((p.probs["O0.5"], backtest.outcome("O0.5", r.hg, r.ag)))
+        safe = picks.safest_acca([p], legs=1)["legs"]
+        if safe:
+            rows["safest"].append((safe[0]["prob"], backtest.outcome(safe[0]["market"], r.hg, r.ag)))
+        best = picks.best_pick(p)
+        if best and best["prob"] >= config.SUPER_ACCA_MIN_PROB:
+            rows["super"].append((best["prob"], backtest.outcome(best["market"], r.hg, r.ag)))
+        if r.league in config.DEFAULT_LEAGUES:
+            days.setdefault(p.local_kickoff.strftime("%Y-%m-%d"), []).append(p)
+    for preds in days.values():
+        for t in config.TARGETS:
+            found = picks.target_slip(preds, t, options=1)["slips"]
+            if found:
+                won = all(backtest.outcome(l["market"], *scores[l["match_id"]]) for l in found[0]["legs"])
+                rows[f"odds{t}"].append((found[0]["combined_prob"], won))
     labels = {"rollover": "Games rated 90%+ for at least 1 goal",
-              "safest": "Safest Acca legs (80%+)", "super": "Super Acca legs (70%+)"}
-    summary["picks"] = [{"label": labels[k], "n": len(v), "won": int(sum(w for _, w in v)),
+              "safest": "Safest Acca legs (80%+)", "super": "Super Acca legs (70%+)",
+              "odds2": "2 Odds slips (one a day)", "odds3": "3 Odds slips (one a day)"}
+    summary["picks"] = [{"key": k, "label": labels[k], "n": len(v), "won": int(sum(w for _, w in v)),
                          "hit": round(float(np.mean([w for _, w in v])), 3) if v else 0,
                          "expected": round(float(np.mean([p for p, _ in v])), 3) if v else 0}
                         for k, v in rows.items()]

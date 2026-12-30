@@ -22,7 +22,27 @@ MARKETS: dict[str, tuple[str, str]] = {
     "NG": ("NG", "Not both teams score"),
     "H0.5": ("Home Over 0.5", "Home team scores"),
     "A0.5": ("Away Over 0.5", "Away team scores"),
+    # Two results in one game. "+" = both must happen, "/" = either one is enough.
+    "1+O1.5": ("1 & Over 1.5", "Home win and over 1.5 goals"),
+    "2+O1.5": ("2 & Over 1.5", "Away win and over 1.5 goals"),
+    "1+O2.5": ("1 & Over 2.5", "Home win and over 2.5 goals"),
+    "2+O2.5": ("2 & Over 2.5", "Away win and over 2.5 goals"),
+    "12+O2.5": ("12 & Over 2.5", "Either team wins and over 2.5 goals"),
+    "1/O2.5": ("1 or Over 2.5", "Home win or over 2.5 goals"),
+    "2/O2.5": ("2 or Over 2.5", "Away win or over 2.5 goals"),
+    "12/O2.5": ("12 or Over 2.5", "Either team wins or over 2.5 goals"),
 }
+
+COMBO_MARKETS = [k for k in MARKETS if "+" in k or "/" in k]
+_RESULT = {"1": lambda i, j: i > j, "2": lambda i, j: i < j, "12": lambda i, j: i != j}
+
+
+def combo_hits(market: str, i, j):
+    """Did (or, on a grid, where does) a combined market land for the score i-j?"""
+    both = "+" in market
+    result, line = market.split("+" if both else "/")
+    won, over = _RESULT[result](i, j), (i + j) > float(line[1:])
+    return (won & over) if both else (won | over)
 
 # Markets considered when choosing a match's single best pick or acca legs.
 PICK_MARKETS = ["1", "2", "1X", "X2", "12", "O1.5", "O2.5", "U2.5", "U3.5", "BTTS", "NG",
@@ -49,6 +69,8 @@ def market_probs(m: np.ndarray) -> dict[str, float]:
     p["NG"] = 1 - p["BTTS"]
     p["H0.5"] = m[i > 0].sum()
     p["A0.5"] = m[j > 0].sum()
+    for mk in COMBO_MARKETS:
+        p[mk] = m[combo_hits(mk, i, j)].sum()
     return {k: float(v) for k, v in p.items()}
 
 

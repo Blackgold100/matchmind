@@ -188,7 +188,7 @@ def _track(log_rows: dict) -> dict:
     settled = [r for r in log_rows.values() if r["result"] in (True, False)]
     lists = {}
     for name in ("best", "super_acca", "safest", "rollover", "value", "win_combo", "scorer_combo",
-                 "builder", "uefa_acca", "scorers"):
+                 "builder", "uefa_acca", "scorers", "odds2", "odds3"):
         rows = [r for r in settled if r["list"] == name]
         if not rows:
             continue
@@ -248,6 +248,9 @@ def run() -> None:
     todays = engine.today(config.DEFAULT_LEAGUES)
     wc = picks.win_combo(todays)["slips"]
     sc = picks.scorer_combo(todays)["slips"]
+    targets = {t: picks.target_slip(todays, t)["slips"] for t in config.TARGETS}
+    for t, found in targets.items():
+        _log_legs(rows, f"odds{t}", found[0]["legs"] if found else [])
     _log_legs(rows, "win_combo", wc[0]["legs"] if wc else [])
     _log_legs(rows, "scorer_combo", sc[0]["legs"] if sc else [])
     _log_legs(rows, "builder", picks.top_builders(todays, 3))
@@ -271,6 +274,9 @@ def run() -> None:
         _log_slip(slips, "Rollover", ro[0], "rollover")
     if wc:
         _log_slip(slips, "Win combo", wc[0], "win_combo")
+    for t, found in targets.items():
+        if found:
+            _log_slip(slips, config.TARGETS[t]["name"], found[0], f"odds{t}")
     if sc:
         _log_slip(slips, "Scorer combo", sc[0], "scorer_combo")
     _log_slip(slips, "UEFA Acca", uefa_acca, "uefa_acca")
@@ -294,7 +300,8 @@ def run() -> None:
         "combos": {"win": {"odds": list(config.WIN_COMBO_ODDS), "legs": list(config.WIN_COMBO_LEGS),
                            "min_prob": config.WIN_COMBO_MIN_PROB},
                    "scorer": {"odds": list(config.SCORER_COMBO_ODDS), "legs": list(config.SCORER_COMBO_LEGS),
-                              "min_prob": config.SCORER_MIN_PROB}},
+                              "min_prob": config.SCORER_MIN_PROB},
+                   "targets": config.TARGETS},
         "thresholds": {"super_acca": config.SUPER_ACCA_MIN_PROB, "safest": config.SAFE_ACCA_MIN_PROB,
                        "rollover": config.ROLLOVER_MIN_PROB,
                        "rollover_odds": list(config.ROLLOVER_ODDS), "rollover_legs": list(config.ROLLOVER_LEGS), "value_edge": config.VALUE_MIN_EDGE,

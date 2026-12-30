@@ -27,9 +27,9 @@ def blend(model_p: dict, market_p: dict | None, w_model: float) -> dict:
     return dict(zip(keys, p))
 
 
-def run(leagues: list[str] | None = None, start: str = "2025-09-15", end: str | None = None,
+def run(leagues: list[str] | None = None, start: str = "2024-08-01", end: str | None = None,
         step_days: int = 14) -> pd.DataFrame:
-    leagues = leagues or config.DEFAULT_LEAGUES
+    leagues = leagues or [c for c, lg in config.LEAGUES.items() if lg.kind != "uefa"]
     results = data.load_results(leagues)
     start_ts = pd.Timestamp(start, tz="UTC")
     end_ts = pd.Timestamp(end, tz="UTC") if end else results["kickoff"].max()
@@ -59,6 +59,8 @@ def run(leagues: list[str] | None = None, start: str = "2025-09-15", end: str | 
 
 
 def outcome(market: str, hg: float, ag: float) -> bool:
+    if market in markets.COMBO_MARKETS:
+        return bool(markets.combo_hits(market, hg, ag))
     tot = hg + ag
     return {
         "1": hg > ag, "X": hg == ag, "2": hg < ag,
@@ -79,7 +81,7 @@ def evaluate(bt: pd.DataFrame) -> dict:
     sub = bt[has_odds]
     sub_res = res[has_odds.to_numpy()]
     scores = {}
-    for w in (1.0, 0.75, 0.5, 0.25, 0.0):
+    for w in (1.0, 0.0):  # the model alone, and bookmaker prices alone as a yardstick
         ll = []
         hit = []
         for (_, r), y in zip(sub.iterrows(), sub_res):
@@ -116,9 +118,6 @@ def evaluate(bt: pd.DataFrame) -> dict:
             if not (isinstance(o, float) and o > 1):
                 continue
             pm = r[f"p_{mk}"]
-            if mk in ("1", "X", "2"):
-                kp = markets.implied_probs(r)
-                pm = blend({"1": r["p_1"], "X": r["p_X"], "2": r["p_2"]}, kp, 0.5)[mk]
             edge = pm * o - 1
             if edge >= config.VALUE_MIN_EDGE and pm >= config.VALUE_MIN_PROB:
                 won = outcome(mk, r["hg"], r["ag"])

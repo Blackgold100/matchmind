@@ -25,6 +25,7 @@ try {
     fs.readFileSync(path.join(__dirname, '..', 'views', 'rollover.ejs')).length,
     fs.readFileSync(path.join(__dirname, '..', 'views', 'safest.ejs')).length,
     fs.readFileSync(path.join(__dirname, '..', 'views', 'super.ejs')).length,
+    fs.readFileSync(path.join(__dirname, '..', 'views', 'targets.ejs')).length,
     fs.readFileSync(path.join(__dirname, '..', 'views', 'uefa.ejs')).length,
     fs.readFileSync(path.join(__dirname, '..', 'views', 'value.ejs')).length,
   ].length;

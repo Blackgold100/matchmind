@@ -1,11 +1,10 @@
 """Predictions for upcoming fixtures, plus every pick list the bot and web app show.
 
 Probability recipe (chosen from the walk-forward backtest, see README):
-  * 1X2: 25% model, 75% bookmaker market (log-space blend). Bookmaker prices are
-    very sharp, and this blend scored best; the model mainly adds the goal markets.
-  * Double chance: rebuilt from the blended 1X2.
-  * Goal markets (over/under, both teams score, team to score): model, then corrected
-    with the calibration fitted on the backtest.
+  * Every chance comes from match data only: goals, shots on target, xG, home/away and
+    how recent each game is. Bookmaker prices never change a chance or decide a pick.
+  * Each market is then corrected with the calibration fitted on past games.
+  * Prices are only used to show what a slip would pay (and on the Value page).
 """
 from __future__ import annotations
 
@@ -18,14 +17,12 @@ from zoneinfo import ZoneInfo
 
 import pandas as pd
 
-from . import calibrate, config, data, fdorg, markets, model, players, uefa
-from .backtest import blend
+from . import calibrate, config, data, fdorg, insights, markets, model, players, uefa
 
 log = logging.getLogger(__name__)
 LOCAL = ZoneInfo(config.TIMEZONE)
-MODEL_WEIGHT_1X2 = 0.25
 GOAL_MARKETS = ["O0.5", "U0.5", "O1.5", "U1.5", "O2.5", "U2.5", "O3.5", "U3.5",
-                "BTTS", "NG", "H0.5", "A0.5"]
+                "BTTS", "NG", "H0.5", "A0.5"] + markets.COMBO_MARKETS
 PROB_CAP = 0.96
 BOOKIE_CUT = 0.85  # bookmakers keep ~15% of the fair "profit" part on markets the feed has no price for
 
@@ -53,6 +50,7 @@ class Prediction:
     scorers: list[dict] = field(default_factory=list)   # anytime goalscorer legs
     builders: list[dict] = field(default_factory=list)  # "team wins and player scores" legs
     h2h: list[dict] = field(default_factory=list)       # recent meetings
+    insights: list[dict] = field(default_factory=list)  # plain-English facts behind the pick
 
     @property
     def local_kickoff(self) -> datetime:
@@ -62,8 +60,12 @@ class Prediction:
         """(odds, is_real). Estimated from the model when the feed has no price."""
         if market in self.odds:
             return self.odds[market], market in ("1", "X", "2", "O2.5", "U2.5")
+        return self.est_price(market), False
+
+    def est_price(self, market: str) -> float:
+        """Usual price for a chance like this. Pick lists choose with this, never with real odds."""
         p = self.probs.get(market, 0)
-        return (round(1 + (1 / p - 1) * BOOKIE_CUT, 2) if p > 0 else 0.0), False
+        return round(1 + (1 / p - 1) * BOOKIE_CUT, 2) if p > 0 else 0.0
 
     def leg(self, market: str) -> dict:
         odds, real = self.price(market)
@@ -74,7 +76,8 @@ class Prediction:
                 "home_country": self.home_country or config.LEAGUES[self.league].country,
                 "away_country": self.away_country or config.LEAGUES[self.league].country,
                 "label": markets.MARKETS[market][1], "short": markets.MARKETS[market][0],
-                "prob": round(self.probs[market], 4), "odds": round(odds, 2), "odds_real": real}
+                "prob": round(self.probs[market], 4), "odds": round(odds, 2), "odds_real": real,
+                "est": self.est_price(market)}
 
     def to_dict(self) -> dict:
         return {
@@ -91,6 +94,7 @@ class Prediction:
             "home_country": self.home_country or config.LEAGUES[self.league].country,
             "away_country": self.away_country or config.LEAGUES[self.league].country,
             "scorers": self.scorers, "builders": self.builders, "h2h": self.h2h,
+            "insights": self.insights,
         }
 
 
@@ -281,6 +285,25 @@ def _scorer_legs(pred: Prediction, sm, sc: players.ScorerModel | None, keys=None
     pred.builders.sort(key=lambda l: -l["prob"])
 
 
+def final_probs(raw: dict[str, float], calibrate_result: bool = True) -> dict[str, float]:
+    """Calibrated chance of every market, kept consistent with each other. No odds involved."""
+    cal = calibrate.apply(raw)
+    probs = {k: cal[k] for k in GOAL_MARKETS}
+    src = cal if calibrate_result else raw
+    total = src["1"] + src["X"] + src["2"]
+    for k in ("1", "X", "2"):
+        probs[k] = src[k] / total
+    probs["1X"] = probs["1"] + probs["X"]
+    probs["X2"] = probs["X"] + probs["2"]
+    probs["12"] = probs["1"] + probs["2"]
+    for mk in markets.COMBO_MARKETS:
+        parts = [probs[x] for x in mk.replace("/", "+").split("+")]
+        probs[mk] = min(probs[mk], *parts) if "+" in mk else max(probs[mk], *parts)
+    # Nothing in football is a sure thing: red cards, keepers' days, freak 0-0s.
+    # The backtest's most confident band (95%+) actually landed ~96%, so cap there.
+    return {k: min(max(v, 1 - PROB_CAP), PROB_CAP) for k, v in probs.items()}
+
+
 def predict_row(f, lm: model.LeagueModel | None, results: pd.DataFrame,
                 sc: players.ScorerModel | None = None) -> Prediction | None:
     if lm is None:
@@ -290,15 +313,7 @@ def predict_row(f, lm: model.LeagueModel | None, results: pd.DataFrame,
         return None
     sm = model.score_matrix(*eg, lm.rho)
     raw = markets.market_probs(sm)
-    probs = calibrate.apply({k: raw[k] for k in GOAL_MARKETS})
-    oneX2 = blend(raw, markets.implied_probs(f), MODEL_WEIGHT_1X2)
-    probs.update(oneX2)
-    probs["1X"] = oneX2["1"] + oneX2["X"]
-    probs["X2"] = oneX2["X"] + oneX2["2"]
-    probs["12"] = oneX2["1"] + oneX2["2"]
-    # Nothing in football is a sure thing: red cards, keepers' days, freak 0-0s.
-    # The backtest's most confident band (95%+) actually landed ~96%, so cap there.
-    probs = {k: min(max(v, 1 - PROB_CAP), PROB_CAP) for k, v in probs.items()}
+    probs = final_probs(raw)
     pid = f"{f['league']}-{f['kickoff'].strftime('%Y%m%d')}-{f['home']}-{f['away']}".replace(" ", "_")
     pred = Prediction(
         id=pid, league=f["league"], kickoff=f["kickoff"].to_pydatetime(), home=f["home"],
@@ -309,6 +324,7 @@ def predict_row(f, lm: model.LeagueModel | None, results: pd.DataFrame,
     pred.best_pick = best_pick(pred)
     pred.value = value_bets(pred)
     pred.h2h = head_to_head(results, pred.home, pred.away)
+    pred.insights = insights.build(results, pred.league, pred.home, pred.away, f["kickoff"], pred.best_pick)
     _scorer_legs(pred, sm, sc)
     return pred
 
@@ -319,9 +335,7 @@ def predict_uefa(r: dict, sc: players.ScorerModel | None = None,
     lam, mu = r["xg"]
     sm = model.score_matrix(lam, mu, uefa.RHO)
     raw = markets.market_probs(sm)
-    probs = calibrate.apply({k: raw[k] for k in GOAL_MARKETS})
-    probs.update({k: raw[k] for k in ("1", "X", "2", "1X", "X2", "12")})
-    probs = {k: min(max(v, 1 - PROB_CAP), PROB_CAP) for k, v in probs.items()}
+    probs = final_probs(raw, calibrate_result=False)  # the calibration was fitted on league games
     ko = r["kickoff"]
     pid = f"CL-{ko.strftime('%Y%m%d')}-{r['home']}-{r['away']}".replace(" ", "_")
     pred = Prediction(id=pid, league="CL", kickoff=ko.to_pydatetime(), home=r["home"], away=r["away"],
@@ -336,14 +350,16 @@ def predict_uefa(r: dict, sc: players.ScorerModel | None = None,
 
 
 # ------------------------------------------------------------------ pick lists
-BEST_PICK_MARKETS = ["1", "2", "1X", "X2", "O1.5", "O2.5", "U2.5", "U3.5", "BTTS", "NG"]
+# Under 3.5 is left out: it landed less often than its rating in both test periods.
+BEST_PICK_MARKETS = ["1", "2", "1X", "X2", "O1.5", "O2.5", "U2.5", "BTTS", "NG"]
+
+
 def best_pick(p: Prediction, min_odds: float = config.MIN_PICK_ODDS) -> dict | None:
     """Most likely outcome that still pays at least `min_odds`."""
     cands = []
     for mk in BEST_PICK_MARKETS:
         prob = p.probs.get(mk, 0)
-        odds, _ = p.price(mk)
-        if odds >= min_odds:
+        if p.est_price(mk) >= min_odds:
             cands.append((prob, mk))
     if not cands:
         return None
@@ -413,7 +429,7 @@ def safest_acca(preds: list[Prediction], legs: int = 5, min_odds: float = 1.10) 
     for p in preds:
         if p.quality < 0.4:
             continue
-        options = [m for m in SAFE_MARKETS if p.price(m)[0] >= min_odds]
+        options = [m for m in SAFE_MARKETS if p.est_price(m) >= min_odds]
         if not options:
             continue
         mk = max(options, key=lambda m: p.probs.get(m, 0))
@@ -443,7 +459,7 @@ def best_slips(per_match: list[list[dict]], legs_range: tuple[int, int], odds_ra
             for mi in match_set:
                 stack = [s + [leg] for s in stack for leg in per_match[mi]]
             for legs in stack:
-                odds = math.prod(l["odds"] for l in legs)
+                odds = math.prod(l.get("est", l["odds"]) for l in legs)
                 if lo <= odds <= hi:
                     slips.append((math.prod(l["prob"] for l in legs), legs))
     slips.sort(key=lambda s: (-s[0], len(s[1])))
@@ -476,7 +492,7 @@ def rollover(preds: list[Prediction], options: int = 3) -> dict:
         if p.quality < 0.4:
             continue
         legs = [p.leg(m) for m in ROLLOVER_MARKETS
-                if p.probs.get(m, 0) >= config.ROLLOVER_MIN_PROB and p.price(m)[0] > 1.0]
+                if p.probs.get(m, 0) >= config.ROLLOVER_MIN_PROB and p.est_price(m) > 1.0]
         per_match.append(sorted(legs, key=lambda l: -l["prob"])[:3])
     slips = best_slips(per_match, config.ROLLOVER_LEGS, config.ROLLOVER_ODDS, "Rollover", options)
     return {"name": "Rollover", "slips": slips, "survival": _survival(slips),
@@ -494,6 +510,22 @@ def win_combo(preds: list[Prediction], options: int = 3) -> dict:
     slips = best_slips(per_match, config.WIN_COMBO_LEGS, config.WIN_COMBO_ODDS, "Win combo", options)
     return {"name": "Win combo", "slips": slips, "odds_range": list(config.WIN_COMBO_ODDS),
             "legs_range": list(config.WIN_COMBO_LEGS)}
+
+
+TARGET_MARKETS = ["1", "2", "O2.5"] + markets.COMBO_MARKETS
+
+
+def target_slip(preds: list[Prediction], target: str, options: int = 3) -> dict:
+    """About 2 or 3 odds from as few games as possible: straight wins, over 2.5 and two-in-one bets."""
+    t = config.TARGETS[target]
+    per_match = []
+    for p in preds:
+        if p.quality < 0.4:
+            continue
+        legs = [p.leg(m) for m in TARGET_MARKETS if p.probs.get(m, 0) >= t["min_prob"]]
+        per_match.append(sorted(legs, key=lambda l: -l["prob"])[:4])
+    slips = best_slips(per_match, t["legs"], t["odds"], t["name"], options)
+    return {"name": t["name"], "slips": slips, "odds_range": list(t["odds"]), "legs_range": list(t["legs"])}
 
 
 def scorer_combo(preds: list[Prediction], options: int = 3) -> dict:

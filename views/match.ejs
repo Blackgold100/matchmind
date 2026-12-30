@@ -15,6 +15,10 @@
 </div>
 <% } %>
 <% (p.value || []).forEach(function (v) { %><p class="note">💰 Value: <%= v.label %> @<%= v.odds.toFixed(2) %> — model <%= pct(v.prob) %>, edge +<%= Math.round(v.edge * 100) %>%</p><% }) %>
+<% if ((p.insights || []).length) { const icon = { record: '📊', run: '📈', shots: '🎯', pick: '✅', warn: '⚠️' }; %>
+<h2 class="section">Why, and what could go wrong</h2>
+<div class="card"><ul class="plain-list"><% p.insights.forEach(function (i) { %><li><%= icon[i.kind] || '•' %> <%= i.text %></li><% }) %></ul>
+<p class="sub">Team news isn't included. Check injuries and line-ups before you bet.</p></div><% } %>
 <h2 class="section">Every market</h2>
 <p class="muted">Chance of each outcome. Tap the market name on your betting site to find it.</p>
 <div class="grid2">
@@ -26,6 +30,8 @@
   <div class="kv"><span>2 or fewer / 3 or fewer goals (Under 2.5 / 3.5)</span><b><%= pct(pr['U2.5']) %> / <%= pct(pr['U3.5']) %></b></div>
   <div class="kv"><span>Both teams score (GG / BTTS Yes)</span><b><%= pct(pr.BTTS) %></b></div>
   <div class="kv"><span><%= p.home %> scores / <%= p.away %> scores</span><b><%= pct(pr['H0.5']) %> / <%= pct(pr['A0.5']) %></b></div>
+  <% if (pr['1+O2.5'] !== undefined) { %><div class="kv"><span>Win <b>and</b> 3+ goals: <%= p.home %> / <%= p.away %> / either team</span><b><%= pct(pr['1+O2.5']) %> / <%= pct(pr['2+O2.5']) %> / <%= pct(pr['12+O2.5']) %></b></div>
+  <div class="kv"><span>Win <b>or</b> 3+ goals: <%= p.home %> / <%= p.away %> / either team</span><b><%= pct(pr['1/O2.5']) %> / <%= pct(pr['2/O2.5']) %> / <%= pct(pr['12/O2.5']) %></b></div><% } %>
   <div class="kv"><span>Form, last 5 games (W win, D draw, L loss)</span><b><%= p.form_home || '–' %> · <%= p.form_away || '–' %></b></div>
   <div class="kv"><span>Data quality</span><b><%= p.quality_label %></b></div>
 </div>

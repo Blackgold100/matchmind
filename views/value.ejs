@@ -1,7 +1,7 @@
 <%- include('partials/head') %>
 <div class="page-head"><h1><%- icon('value', 'ic-lg') %> Value bets</h1>
-<p class="muted">Over 2.5 goals bets where the model's chance × the bookmaker's odds beats the price by 8% or more. Only Over 2.5 is used: it was the one market that roughly broke even in testing. Bookmaker prices are sharp.</p></div>
-<% if (!bets.length) { %><p class="empty">No value bets in your leagues right now.</p><% } else { %>
+<p class="muted">Switched off. This list compared our chances with bookmaker prices, and in a test on 18,266 past bets every version of it lost money. Use the Safest Acca or 2 & 3 Odds instead.</p></div>
+<% if (!bets.length) { %><p class="empty">No value bets: this list is switched off.</p><% } else { %>
 <div class="card"><% bets.forEach(function (l, i) { %>
   <a class="leg" href="/match/<%= encodeURIComponent(l.match_id) %>"><span class="n"><%= i + 1 %></span>
   <span><span class="teams-line"><%= league(l.league).flag %> <%= l.home %> v <%= l.away %></span><span class="sub">model <%= pct(l.prob) %> vs market <%= pct(1 / l.odds) %></span></span>

@@ -4,6 +4,7 @@ Every match, past or upcoming, comes out of here as one row with the same column
 
     league, season, kickoff (UTC), home, away,
     hg, ag (goals; NaN for fixtures), hxg, axg (xG; main leagues only),
+    hst, ast (shots on target; main leagues only),
     odds_h, odds_d, odds_a, odds_o25, odds_u25 (market average; NaN if missing)
 """
 from __future__ import annotations
@@ -23,7 +24,7 @@ from . import config
 
 log = logging.getLogger(__name__)
 
-COLUMNS = ["league", "season", "kickoff", "home", "away", "hg", "ag", "hxg", "axg",
+COLUMNS = ["league", "season", "kickoff", "home", "away", "hg", "ag", "hxg", "axg", "hst", "ast",
            "odds_h", "odds_d", "odds_a", "odds_o25", "odds_u25"]
 
 FRESH_SECONDS = 6 * 3600  # current files are re-downloaded at most every 6 hours
@@ -114,6 +115,8 @@ def _normalise_main(df: pd.DataFrame, league: str, season: str) -> pd.DataFrame:
         "ag": _first(df, "FTAG"),
         "hxg": _first(df, "HxG"),
         "axg": _first(df, "AxG"),
+        "hst": _first(df, "HST"),
+        "ast": _first(df, "AST"),
         # Closing prices are the sharpest; opening/other books fill gaps.
         "odds_h": _first(df, "AvgCH", "AvgH", "BbAvH", "B365CH", "B365H"),
         "odds_d": _first(df, "AvgCD", "AvgD", "BbAvD", "B365CD", "B365D"),
@@ -137,6 +140,8 @@ def _normalise_extra(df: pd.DataFrame, league: str) -> pd.DataFrame:
         "ag": _first(df, "AG"),
         "hxg": np.nan,
         "axg": np.nan,
+        "hst": np.nan,
+        "ast": np.nan,
         "odds_h": _first(df, "AvgCH", "AvgH", "PSCH", "PSH", "B365CH", "B365H"),
         "odds_d": _first(df, "AvgCD", "AvgD", "PSCD", "PSD", "B365CD", "B365D"),
         "odds_a": _first(df, "AvgCA", "AvgA", "PSCA", "PSA", "B365CA", "B365A"),

@@ -44,7 +44,6 @@
     <% days.forEach(function (d) { %><a href="/?day=<%= d[0] %><%= valueOnly ? '&value=1' : '' %>" class="<%= day === d[0] ? 'active' : '' %>"><%= d[1] %></a><% }) %>
     <% if (days.length) { %><a href="/?day=all<%= valueOnly ? '&value=1' : '' %>" class="<%= day === 'all' ? 'active' : '' %>">All</a><% } %>
   </div>
-  <a class="chip <%= valueOnly ? 'on' : '' %>" href="/?day=<%= day || '' %><%= valueOnly ? '' : '&value=1' %>"><%- icon('value', 'ic-sm') %> Value only</a>
 </div>
 <% if (!groups.length) { %>
   <p class="empty">No upcoming fixtures in your leagues. The free feed adds weekend games on Friday and midweek games on Tuesday. You can also <a href="/leagues">follow more leagues</a>.</p>

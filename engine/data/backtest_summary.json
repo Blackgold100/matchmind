@@ -1,232 +1,249 @@
 {
- "matches": 4487,
+ "matches": 29608,
  "1x2": {
   "model_weight_1.0": {
-   "log_loss": 1.0036,
-   "accuracy": 0.5106
-  },
-  "model_weight_0.75": {
-   "log_loss": 0.9939,
-   "accuracy": 0.5177
-  },
-  "model_weight_0.5": {
-   "log_loss": 0.9865,
-   "accuracy": 0.5182
-  },
-  "model_weight_0.25": {
-   "log_loss": 0.9817,
-   "accuracy": 0.5217
+   "log_loss": 1.0249,
+   "accuracy": 0.4894
   },
   "model_weight_0.0": {
-   "log_loss": 0.9794,
-   "accuracy": 0.5255
+   "log_loss": 0.9997,
+   "accuracy": 0.5076
   }
  },
  "calibration": {
   "O0.5": {
    "0.70-0.80": {
-    "n": 141,
-    "predicted": 0.776,
-    "actual": 0.851
+    "n": 420,
+    "predicted": 0.77,
+    "actual": 0.874
    },
    "0.80-0.85": {
-    "n": 332,
-    "predicted": 0.83,
-    "actual": 0.895
+    "n": 1074,
+    "predicted": 0.831,
+    "actual": 0.886
    },
    "0.85-0.90": {
-    "n": 951,
-    "predicted": 0.878,
-    "actual": 0.907
+    "n": 5693,
+    "predicted": 0.881,
+    "actual": 0.905
    },
    "0.90-0.95": {
-    "n": 2095,
+    "n": 16063,
     "predicted": 0.927,
-    "actual": 0.938
+    "actual": 0.935
    },
    "0.95-1.00": {
-    "n": 958,
-    "predicted": 0.964,
-    "actual": 0.958
+    "n": 6294,
+    "predicted": 0.963,
+    "actual": 0.955
    }
   },
   "O1.5": {
    "0.70-0.80": {
-    "n": 1655,
+    "n": 12815,
     "predicted": 0.751,
-    "actual": 0.767
+    "actual": 0.758
    },
    "0.80-0.85": {
-    "n": 790,
-    "predicted": 0.824,
-    "actual": 0.813
+    "n": 5278,
+    "predicted": 0.823,
+    "actual": 0.809
    },
    "0.85-0.90": {
-    "n": 433,
-    "predicted": 0.871,
-    "actual": 0.859
+    "n": 2562,
+    "predicted": 0.87,
+    "actual": 0.842
    },
    "0.90-0.95": {
-    "n": 118,
-    "predicted": 0.919,
+    "n": 613,
+    "predicted": 0.917,
     "actual": 0.873
    },
    "0.95-1.00": {
-    "n": 23,
-    "predicted": 0.963,
-    "actual": 0.913
+    "n": 65,
+    "predicted": 0.967,
+    "actual": 0.846
    }
   },
   "1X": {
    "0.70-0.80": {
-    "n": 1203,
-    "predicted": 0.75,
-    "actual": 0.745
+    "n": 8976,
+    "predicted": 0.748,
+    "actual": 0.758
    },
    "0.80-0.85": {
-    "n": 505,
-    "predicted": 0.824,
-    "actual": 0.818
+    "n": 3058,
+    "predicted": 0.823,
+    "actual": 0.814
    },
    "0.85-0.90": {
-    "n": 336,
-    "predicted": 0.873,
-    "actual": 0.878
+    "n": 1880,
+    "predicted": 0.872,
+    "actual": 0.861
    },
    "0.90-0.95": {
-    "n": 227,
-    "predicted": 0.923,
-    "actual": 0.912
+    "n": 949,
+    "predicted": 0.921,
+    "actual": 0.924
    },
    "0.95-1.00": {
-    "n": 76,
-    "predicted": 0.966,
-    "actual": 0.974
+    "n": 220,
+    "predicted": 0.967,
+    "actual": 0.927
    }
   },
   "X2": {
    "0.70-0.80": {
-    "n": 658,
-    "predicted": 0.745,
-    "actual": 0.737
+    "n": 3784,
+    "predicted": 0.743,
+    "actual": 0.732
    },
    "0.80-0.85": {
-    "n": 250,
+    "n": 925,
     "predicted": 0.823,
-    "actual": 0.796
+    "actual": 0.789
    },
    "0.85-0.90": {
-    "n": 123,
-    "predicted": 0.874,
+    "n": 492,
+    "predicted": 0.871,
     "actual": 0.87
    },
    "0.90-0.95": {
-    "n": 61,
-    "predicted": 0.921,
-    "actual": 0.787
+    "n": 180,
+    "predicted": 0.92,
+    "actual": 0.778
+   },
+   "0.95-1.00": {
+    "n": 37,
+    "predicted": 0.976,
+    "actual": 0.784
    }
   },
   "H0.5": {
    "0.70-0.80": {
-    "n": 1483,
-    "predicted": 0.75,
-    "actual": 0.764
+    "n": 11570,
+    "predicted": 0.752,
+    "actual": 0.767
    },
    "0.80-0.85": {
-    "n": 628,
-    "predicted": 0.825,
-    "actual": 0.844
+    "n": 5123,
+    "predicted": 0.824,
+    "actual": 0.834
    },
    "0.85-0.90": {
-    "n": 481,
-    "predicted": 0.873,
-    "actual": 0.879
+    "n": 3332,
+    "predicted": 0.872,
+    "actual": 0.873
    },
    "0.90-0.95": {
-    "n": 267,
-    "predicted": 0.922,
-    "actual": 0.948
+    "n": 1486,
+    "predicted": 0.921,
+    "actual": 0.921
    },
    "0.95-1.00": {
-    "n": 89,
-    "predicted": 0.966,
-    "actual": 0.966
+    "n": 266,
+    "predicted": 0.964,
+    "actual": 0.951
    }
   },
   "U3.5": {
    "0.70-0.80": {
-    "n": 1401,
+    "n": 11124,
     "predicted": 0.749,
-    "actual": 0.727
+    "actual": 0.73
    },
    "0.80-0.85": {
-    "n": 590,
-    "predicted": 0.825,
-    "actual": 0.751
+    "n": 3621,
+    "predicted": 0.823,
+    "actual": 0.768
    },
    "0.85-0.90": {
-    "n": 396,
-    "predicted": 0.874,
-    "actual": 0.828
+    "n": 1531,
+    "predicted": 0.871,
+    "actual": 0.815
    },
    "0.90-0.95": {
-    "n": 184,
-    "predicted": 0.919,
-    "actual": 0.848
+    "n": 557,
+    "predicted": 0.921,
+    "actual": 0.822
+   },
+   "0.95-1.00": {
+    "n": 112,
+    "predicted": 0.97,
+    "actual": 0.804
    }
   }
  },
  "value_bets": {
-  "bets": 1703,
-  "hit_rate": 0.39,
-  "avg_odds": 2.53,
-  "roi": -0.1134,
+  "bets": 18266,
+  "hit_rate": 0.34,
+  "avg_odds": 2.99,
+  "roi": -0.1027,
   "by_market": {
    "1": {
-    "bets": 211,
-    "roi": -0.0701
+    "bets": 5493,
+    "roi": -0.1087
    },
    "2": {
-    "bets": 281,
-    "roi": -0.2706
+    "bets": 5540,
+    "roi": -0.1342
    },
    "O2.5": {
-    "bets": 281,
-    "roi": 0.0227
+    "bets": 1812,
+    "roi": -0.0719
    },
    "U2.5": {
-    "bets": 874,
-    "roi": -0.1047
+    "bets": 3410,
+    "roi": -0.0984
    },
    "X": {
-    "bets": 56,
-    "roi": -0.3046
+    "bets": 2011,
+    "roi": -0.0347
    }
   }
  },
  "picks": [
   {
+   "key": "rollover",
    "label": "Games rated 90%+ for at least 1 goal",
-   "n": 1819,
-   "won": 1719,
-   "hit": 0.945,
-   "expected": 0.934
+   "n": 13443,
+   "won": 12611,
+   "hit": 0.938,
+   "expected": 0.931
   },
   {
+   "key": "safest",
    "label": "Safest Acca legs (80%+)",
-   "n": 1540,
-   "won": 1327,
+   "n": 6584,
+   "won": 5674,
    "hit": 0.862,
-   "expected": 0.855
+   "expected": 0.837
   },
   {
+   "key": "super",
    "label": "Super Acca legs (70%+)",
-   "n": 1903,
-   "won": 1445,
-   "hit": 0.759,
-   "expected": 0.773
+   "n": 12858,
+   "won": 10056,
+   "hit": 0.782,
+   "expected": 0.761
+  },
+  {
+   "key": "odds2",
+   "label": "2 Odds slips (one a day)",
+   "n": 280,
+   "won": 147,
+   "hit": 0.525,
+   "expected": 0.477
+  },
+  {
+   "key": "odds3",
+   "label": "3 Odds slips (one a day)",
+   "n": 269,
+   "won": 86,
+   "hit": 0.32,
+   "expected": 0.298
   }
  ],
- "period": "Sep 2025 \u2013 Dec 2026",
- "picks_period": "Mar 2026 \u2013 Dec 2026"
+ "picks_period": "Oct 2025 \u2013 Dec 2026",
+ "period": "Aug 2024 \u2013 Dec 2026"
 }

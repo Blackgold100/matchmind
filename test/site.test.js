@@ -33,7 +33,7 @@ after(() => server.close());
 const get = (p, headers = {}) => realFetch(base + p, { headers, redirect: 'manual' });
 
 test('every page renders', async () => {
-  for (const p of ['/', '/?day=all', '/super-acca', '/safest-acca?legs=3', '/rollover', '/uefa', '/how-it-works', '/value', '/combos', '/results', '/leagues', '/bot', '/accas']) {
+  for (const p of ['/', '/?day=all', '/super-acca', '/safest-acca?legs=3', '/rollover', '/uefa', '/how-it-works', '/value', '/combos', '/results', '/leagues', '/bot', '/accas', '/odds']) {
     const r = await get(p);
     assert.strictEqual(r.status, 200, p);
     const html = await r.text();
@@ -83,6 +83,23 @@ test('rollover slips use 2-4 legs from different games at 1.30-1.50 odds', () =>
   }
 });
 
+test('2 and 3 odds slips: few games, right range, and real prices never change the choice', () => {
+  const mk = (id, base, odds = {}) => ({ id, league: 'E0', home: 'H' + id, away: 'A' + id, kickoff: new Date().toISOString(), quality: 1,
+    odds, probs: { '1': base, X: 0.2, '2': 0.1, 'O2.5': base - 0.05, '1+O1.5': base - 0.08, '1+O2.5': base - 0.2, '1/O2.5': base + 0.12, '12/O2.5': 0.85 } });
+  const games = (odds) => [mk(1, 0.7, odds), mk(2, 0.66, odds), mk(3, 0.62, odds), mk(4, 0.6, odds)];
+  for (const [t, max] of [['2', 2], ['3', 3]]) {
+    const r = picks.targetSlip(games(), t);
+    assert.ok(r.slips.length > 0, t);
+    for (const s of r.slips) {
+      const est = s.legs.reduce((a, l) => a * l.est, 1);
+      assert.ok(s.size <= max && est >= r.odds_range[0] && est <= r.odds_range[1], `${t}: ${s.size} games at ${est}`);
+    }
+    const priced = picks.targetSlip(games({ '1': 9, 'O2.5': 1.01 }), t);
+    assert.deepStrictEqual(priced.slips.map((s) => s.legs.map((l) => l.match_id + l.market)), r.slips.map((s) => s.legs.map((l) => l.match_id + l.market)));
+  }
+  assert.match(picks.plain({ market: '12/O2.5' }), /loses only on 0-0 or 1-1/);
+});
+
 test('win combos use straight wins within the odds range', () => {
   const mk = (id, p1) => ({ id, league: 'E0', home: 'H' + id, away: 'A' + id, kickoff: new Date().toISOString(), quality: 1,
     odds: { '1': Math.round(100 / p1 * 0.95) / 100, X: 4, '2': 6 }, probs: { '1': p1, X: 0.2, '2': 0.1 } });
@@ -107,7 +124,7 @@ test('webhook rejects calls without the secret', async () => {
 });
 
 test('bot answers commands through the webhook', async () => {
-  for (const cmd of ['/start', '/help', '/today', '/superacca', '/safest 3', '/rollover', '/uefa', '/combos', '/scorers', '/results', '/acca', '/value', '/track', '/commands', 'hello', '/leagues', '/digest on', '/match arsenal', '/today@matchmind_test_bot']) {
+  for (const cmd of ['/start', '/help', '/today', '/superacca', '/safest 3', '/rollover', '/odds2', '/odds3', '/uefa', '/combos', '/scorers', '/results', '/acca', '/value', '/track', '/commands', 'hello', '/leagues', '/digest on', '/match arsenal', '/today@matchmind_test_bot']) {
     sent.length = 0;
     const update = { update_id: 1, message: { message_id: 1, text: cmd, chat: { id: 555, type: 'private', first_name: 'Zeeb' } } };
     const r = await realFetch(base + '/api/telegram', { method: 'POST',

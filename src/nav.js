@@ -2,8 +2,8 @@
 const NAV = [
   { group: 'Picks', items: [
     ['/', 'fixtures', 'Today'], ['/accas', 'stack', 'All slips'], ['/super-acca', 'trophy', 'Super Acca'],
-    ['/safest-acca', 'shield', 'Safest Acca'], ['/rollover', 'rollover', 'Rollover'], ['/combos', 'combos', 'Combos & scorers'],
-    ['/uefa', 'europe', 'UEFA Picks'], ['/value', 'value', 'Value bets'],
+    ['/safest-acca', 'shield', 'Safest Acca'], ['/rollover', 'rollover', 'Rollover'], ['/odds', 'bolt', '2 & 3 Odds'], ['/combos', 'combos', 'Combos & scorers'],
+    ['/uefa', 'europe', 'UEFA Picks'],
   ] },
   { group: 'Track', items: [['/results', 'results', 'Results']] },
   { group: 'Settings', items: [['/leagues', 'leagues', 'My leagues'], ['/how-it-works', 'help', 'How it works'], ['/bot', 'telegram', 'Telegram bot']] },

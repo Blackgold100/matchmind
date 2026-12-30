@@ -118,11 +118,16 @@ ROLLOVER_LEGS = (2, 4)        # and use this many legs
 WIN_COMBO_MIN_PROB = 0.55     # straight-win legs
 WIN_COMBO_ODDS = (2.00, 4.00)
 WIN_COMBO_LEGS = (2, 4)
+# "2 odds" and "3 odds" slips: as few games as possible, chosen on the model's chances only.
+TARGETS = {
+    "2": {"name": "2 Odds", "odds": (1.90, 2.30), "legs": (1, 2), "min_prob": 0.50},
+    "3": {"name": "3 Odds", "odds": (2.90, 3.60), "legs": (1, 3), "min_prob": 0.45},
+}
 SCORER_MIN_PROB = 0.35        # anytime-scorer legs
 SCORER_COMBO_ODDS = (2.50, 6.00)
 SCORER_COMBO_LEGS = (2, 3)
 VALUE_MIN_EDGE = 0.08       # model chance x odds - 1 must be at least 8%
 VALUE_MIN_PROB = 0.25       # ignore long-shot "value" below this chance
-# Markets the value finder uses. In the walk-forward test only Over 2.5 roughly broke
-# even (+2%); 1X2 and Under 2.5 "value" lost 7-30%, so they are switched off.
-VALUE_MARKETS = ["O2.5"]
+# Markets the value finder uses. Off: over 18,266 past "value" bets every market lost money
+# (Over 2.5: -7% over 1,812 bets), and it is the only list that depends on bookmaker prices.
+VALUE_MARKETS = []

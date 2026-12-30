@@ -10,11 +10,12 @@ Football predictions for you and your friends: a website and a Telegram bot, run
 | **Super Acca**: strongest pick from each of your leagues (70%+ each), 8–10 legs, with a split into two smaller accas | **Super Acca** | `/superacca` |
 | **Safest Acca**: the most likely leg in each game that still pays 1.10+ (80%+ each), 3–8 legs | **Safest Acca** | `/safest`, `/safest 3` |
 | **Rollover**: the safest 2–4 game slip with total odds of 1.30–1.50, found by testing every combination of today's safe picks (each 80%+), plus two backups on different games | **Rollover** | `/rollover` |
+| **2 & 3 Odds**: the most likely slip at about 2 odds (1–2 games) or 3 odds (1–3 games), from straight wins, over 2.5 and two-in-one bets (*home win and over 2.5*, *either team wins or over 2.5*) | **2 & 3 Odds** | `/odds2`, `/odds3` |
+| **Why, and what could go wrong**: home/away records, runs, shots on target, short rest and how often the pick has landed for both teams | Match pages | `/match arsenal chelsea` |
 | **UEFA Picks**: Champions League games rated across leagues (league strength learned from three seasons of European results) | **UEFA Picks** | `/uefa` |
 | **Win combo**: 2–4 straight wins (no draws or goals markets) at total odds 2.00–4.00, most likely combination first | **Combos & scorers** | `/combos` |
 | **Goalscorer combo**: 2–3 anytime scorers from different games at total odds 2.50–6.00, plus bet builders (team wins and its top scorer scores) | **Combos & scorers** | `/combos`, `/scorers` |
 | **Results**: every slip saved before kick-off and marked won only if every game lands | **Results** | `/results` |
-| **Value**: Over 2.5 bets the model rates 8%+ above the bookmaker's price | **Value** | `/value` |
 | **Track record**: every pick is logged before kick-off and marked won or lost afterwards | **Track record** | `/track` |
 | **League picker**: 38 leagues; each browser and each Telegram chat chooses its own | **My leagues** | `/leagues` |
 | **Morning digest**: top 5 picks at about 09:00, plus the Super Acca on Fridays and Saturdays | — | `/digest on` / `off` |
@@ -70,45 +71,47 @@ If Vercel does not redeploy after the bot's commits: in Vercel open **Settings �
 
 ## Things to know
 
-- **Fixtures arrive in batches.** football-data.co.uk adds weekend games on Friday afternoon and midweek games on Tuesday afternoon. With `FOOTBALL_DATA_ORG_KEY` set, the big leagues show up days earlier from football-data.org; those games have no odds until football-data.co.uk adds them, so their picks come from the model alone.
+- **Fixtures arrive in batches.** football-data.co.uk adds weekend games on Friday afternoon and midweek games on Tuesday afternoon. With `FOOTBALL_DATA_ORG_KEY` set, the big leagues show up days earlier from football-data.org; those games have no odds until football-data.co.uk adds them, so the prices shown for them are estimates.
 - **Odds marked `*` are estimates.** The feed has real prices only for 1X2 and Over/Under 2.5; other markets show the fair price minus a typical bookmaker margin. Check your bookmaker before staking.
 - **The morning digest** uses Vercel Cron (`vercel.json`). On the free Hobby plan it runs once a day and can arrive any time within the 09:00 hour.
 - **Vercel plan:** the free Hobby plan is for personal, non-commercial use, which fits a tool for you and your friends. Selling tips through it would need Vercel Pro.
 
 ## How the model works
 
-1. **Dixon-Coles goal model per league** (`engine/matchmind/model.py`): attack and defence ratings for every team plus home advantage, fitted on the last three seasons with recent games weighted more. Uses expected goals (xG) where the feed has them.
-2. **Bookmaker blend for 1X2**: 25% model, 75% market. Bookmaker prices were sharper than the model on match results, and this blend scored best in testing.
-3. **Calibration** (`calibrate.py`): goal-market chances are corrected against the backtest so "90%" means about 90%. Nothing is rated above 96%.
+1. **Dixon-Coles goal model per league** (`engine/matchmind/model.py`): attack and defence ratings for every team plus home advantage, fitted on the last three seasons with recent games weighted more. The rating blends goals (25–50%), shots on target (50%, where the feed has them) and expected goals (25%, where the feed has them).
+2. **No bookmaker prices in the analysis.** Odds never change a chance or decide a pick. They only show what a slip would pay.
+3. **Calibration** (`calibrate.py`): every league-game chance is corrected against the backtest so "90%" means about 90%. Nothing is rated above 96%.
 
-### Backtest (walk-forward, 4,487 games in the default leagues, Sep 2025 – Dec 2026)
+### Backtest (walk-forward, 29,608 games in 37 leagues, Aug 2024 – Dec 2026)
 
-Every game was predicted using only results before it. Pick lists were judged on games the calibration had not seen (Mar – Dec 2026).
+Every game was predicted using only results before it. Pick lists were judged on games the calibration had not seen (Oct 2025 – Dec 2026).
 
 | List | Won | Expected |
 | --- | --- | --- |
-| Rollover legs (at least 1 goal, 90%+) | 1,719 / 1,819 (95%) | 93% |
-| Safest Acca legs (80%+) | 1,327 / 1,540 (86%) | 86% |
-| Super Acca legs (70%+) | 1,445 / 1,903 (76%) | 77% |
-| Value bets: Over 2.5 | +2.3% return over 281 bets | — |
-| Value bets: 1X2 and Under 2.5 | −7% to −30% (switched off) | — |
+| At least 1 goal, 90%+ | 12,611 / 13,443 (94%) | 93% |
+| Safest Acca legs (80%+) | 5,674 / 6,584 (86%) | 84% |
+| Super Acca legs (70%+) | 10,056 / 12,858 (78%) | 76% |
+| 2 Odds slips, one a day | 147 / 280 (53%) | 48% |
+| 3 Odds slips, one a day | 86 / 269 (32%) | 30% |
+| Value bets, all markets | −10% return over 18,266 bets (switched off) | — |
 
-Single legs are reliable; accas multiply the risk. A 10-leg Super Acca at about 78% a leg lands roughly 1 time in 10.
+A high hit rate is not the same as profit. At realistic bookmaker prices the safest single legs still lost about 4–5% of stakes in testing. For reference, the model alone calls 48.9% of match results right and bookmaker prices alone 50.8%.
 
 ## Working on it locally
 
 ```bash
 npm install
 npm start                       # website on http://localhost:3000
-npm test                        # 9 checks: pages, league cookie, acca maths, bot commands, webhook security
+npm test                        # 13 checks: pages, league cookie, acca maths, 2 & 3 odds, bot commands, webhook security
 
 cd engine
 pip install -r requirements.txt
+python -m unittest discover tests   # engine checks
 python -m matchmind export      # refresh /data now
 python -m matchmind backtest    # re-test the model and refit calibration (~5 min)
 ```
 
-Thresholds (70% Super Acca, 80% Safest, Rollover legs 80%+ at 1.30–1.50 total odds, 8% value edge) are in `engine/matchmind/config.py`. If you add a page template, add it to `src/views-manifest.js` so Vercel bundles it.
+Thresholds (70% Super Acca, 80% Safest, Rollover legs 80%+ at 1.30–1.50 total odds, 2 & 3 Odds ranges) are in `engine/matchmind/config.py`. If you add a page template, add it to `src/views-manifest.js` so Vercel bundles it.
 
 | Setting | Where | Meaning |
 | --- | --- | --- |

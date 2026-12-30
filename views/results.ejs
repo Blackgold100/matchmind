@@ -1,6 +1,6 @@
 <%- include('partials/head') %>
 <% const lists = track.lists || {}; const sum = results.summary || {};
-   const legNames = { best: 'Match picks', super_acca: 'Super Acca legs', safest: 'Safest legs', rollover: 'Rollover legs', win_combo: 'Win combo legs', scorer_combo: 'Scorer combo legs', builder: 'Bet builders', uefa_acca: 'UEFA Acca legs', scorers: 'Top goalscorer picks', value: 'Value bets' };
+   const legNames = { best: 'Match picks', super_acca: 'Super Acca legs', safest: 'Safest legs', rollover: 'Rollover legs', win_combo: 'Win combo legs', scorer_combo: 'Scorer combo legs', builder: 'Bet builders', uefa_acca: 'UEFA Acca legs', scorers: 'Top goalscorer picks', odds2: '2 Odds legs', odds3: '3 Odds legs', value: 'Value bets' };
    const mark = function (r) { return r === true ? '<span class="mk won">' + icon('check') + '</span>' : r === false ? '<span class="mk lost">' + icon('cross') + '</span>' : r === 'void' ? '<span class="mk void">–</span>' : '<span class="mk wait">' + icon('clock') + '</span>'; }; %>
 <div class="page-head"><h1><%- icon('results', 'ic-lg') %> Results</h1><p class="muted">Every slip is saved before kick-off (the first one shown each day) and marked won only if every game in it lands. Nothing is edited afterwards.</p></div>
 
@@ -53,6 +53,6 @@
 <p class="muted"><%= bt.matches.toLocaleString() %> games, <%= bt.period %>. Each game was predicted using only results before it.</p>
 <table class="tr"><tr><th>Measure</th><th>Result</th></tr>
 <% (bt.picks || []).forEach(function (r) { %><tr><td><%= r.label %></td><td><%= r.won.toLocaleString() %>/<%= r.n.toLocaleString() %> won (<%= pct(r.hit) %>, expected <%= pct(r.expected) %>)</td></tr><% }) %>
-<% Object.keys(vb).forEach(function (mk) { const v = vb[mk]; %><tr><td>Value bets: <%= mkName[mk] || mk %> <span class="muted"><%= mk === 'O2.5' ? '(switched on)' : '(switched off)' %></span></td><td class="<%= v.roi >= 0 ? 'won' : 'lost' %>"><%= v.roi >= 0 ? '+' : '' %><%= (v.roi * 100).toFixed(1) %>% return over <%= v.bets %> bets</td></tr><% }) %>
+<% Object.keys(vb).forEach(function (mk) { const v = vb[mk]; %><tr><td>Value bets: <%= mkName[mk] || mk %> <span class="muted">(switched off)</span></td><td class="<%= v.roi >= 0 ? 'won' : 'lost' %>"><%= v.roi >= 0 ? '+' : '' %><%= (v.roi * 100).toFixed(1) %>% return over <%= v.bets %> bets</td></tr><% }) %>
 </table></div><% } %>
 <%- include('partials/foot') %>

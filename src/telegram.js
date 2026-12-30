@@ -89,6 +89,7 @@ function fmtMatch(p) {
   }
   if ((p.scorers || []).length) lines.push('', '<b>Likely scorers:</b> ' + p.scorers.slice(0, 4).map((l) => `${esc(l.player)} ${pct(l.prob)}`).join(', '));
   if ((p.h2h || []).length) lines.push(`<b>Last meetings:</b> ${p.h2h.slice(0, 4).map((g) => `${esc(g.home)} ${g.score} ${esc(g.away)}`).join(' · ')}`);
+  if ((p.insights || []).length) lines.push('', '<b>Why, and what could go wrong</b>', ...p.insights.map((i) => `${{ record: '📊', run: '📈', shots: '🎯', pick: '✅', warn: '⚠️' }[i.kind] || '•'} ${esc(i.text)}`));
   for (const v of p.value || []) lines.push(`💰 <b>Value:</b> ${esc(v.label)} @${v.odds.toFixed(2)} (model ${pct(v.prob)}, edge +${Math.round(v.edge * 100)}%)`);
   if (process.env.PUBLIC_URL) lines.push(`\n<a href="${process.env.PUBLIC_URL}/match/${encodeURIComponent(p.id)}">Open on the website</a>`);
   return lines.join('\n') + FOOT;
@@ -107,9 +108,10 @@ const HELP = `<b>MatchMind</b> — football predictions for you and your friends
 /superacca – best pick from each of your leagues (8–10 games)
 /safest – the 5 most likely picks (/safest 3 for three)
 /rollover – safest 2–4 game slip at 1.30–1.50 odds
+/odds2 – about 2 odds from 1–2 games
+/odds3 – about 3 odds from 1–3 games
 /combos – win combo, goalscorer combo and bet builders
 /scorers – most likely goalscorers
-/value – Over 2.5 bets the model rates above the odds
 /uefa – Champions League picks
 
 <b>Results</b>
@@ -122,6 +124,17 @@ const HELP = `<b>MatchMind</b> — football predictions for you and your friends
 /help – this list
 
 Probabilities, not promises. Bet only what you can afford to lose.`;
+
+async function sendTarget(ctx, target) {
+  const r = picks.targetSlip(picks.today(ctx.leagues), target);
+  if (!r.slips.length) return send(ctx.chatId, `No slip fits ${r.name} in your leagues today. Try /safest or add leagues with /leagues.`);
+  let text = fmtAcca({ ...r.slips[0], name: r.name });
+  for (const s of r.slips.slice(1)) text += `\n\n<b>Backup ${s.name.slice(-1)}:</b> ` + s.legs.map((l) => `${esc(l.home)} v ${esc(l.away)} (${esc(picks.plain(l))})`).join('; ') + ` · odds ${s.combined_odds.toFixed(2)}${s.all_odds_real ? '' : '*'} · ${pct(s.combined_prob)}`;
+  const t = (data.backtest().picks || []).find((x) => x.key === `odds${target}`);
+  if (t) text += `\n\n<i>On past games ${t.won} of ${t.n} of these slips landed (${pct(t.hit)}). Keep stakes small.</i>`;
+  text += '\n<i>Chosen on our estimated prices, so the real total can be lower or higher. If your bookmaker pays clearly less, skip it.</i>';
+  return send(ctx.chatId, text + FOOT);
+}
 
 // ------------------------------------------------------------------ commands
 const commands = {
@@ -181,6 +194,9 @@ const commands = {
     text += `\n\n<b>Rollover maths:</b> at ${pct(r.slips[0].combined_prob)} a day, the chance of no loss for 7 days is ${pct(r.survival[7])}. One loss ends the roll, so take some winnings out along the way.`;
     await send(ctx.chatId, text + FOOT);
   },
+
+  async odds2(ctx) { await sendTarget(ctx, '2'); },
+  async odds3(ctx) { await sendTarget(ctx, '3'); },
 
   async uefa(ctx) {
     const games = picks.upcoming(['CL'], 10);
@@ -247,7 +263,7 @@ const commands = {
 
   async value(ctx) {
     const bets = picks.valueBets(picks.upcoming(ctx.leagues, 4)).slice(0, 12);
-    if (!bets.length) return send(ctx.chatId, 'No value bets in your leagues right now.');
+    if (!bets.length) return send(ctx.chatId, 'The value list is switched off: in a test on 18,266 past bets it lost money. Try /safest or /odds2.');
     const lines = ['<b>💰 Value: Over 2.5</b> (model chance × odds beats the price by 8%+)'];
     for (const v of bets) lines.push(`${flag(v.league)} ${fmtLeg(v)} · edge +${Math.round(v.edge * 100)}%`);
     lines.push('\n<i>Only Over 2.5 is used: in testing it roughly broke even (+2%) while other "value" lost money against sharp bookmaker prices. See /track.</i>');
@@ -256,7 +272,7 @@ const commands = {
 
   async track(ctx) {
     const t = data.track().lists || {};
-    const names = { best: 'Match picks', super_acca: 'Super Acca legs', safest: 'Safest legs', rollover: 'Rollover', value: 'Value bets' };
+    const names = { best: 'Match picks', super_acca: 'Super Acca legs', safest: 'Safest legs', rollover: 'Rollover', odds2: '2 Odds legs', odds3: '3 Odds legs', value: 'Value bets' };
     const lines = ['<b>📊 Track record</b> (settled picks, ₦1,000 flat stakes)'];
     if (!Object.keys(t).length) lines.push('Nothing settled yet. Results arrive after each match day.');
     for (const [k, label] of Object.entries(names)) {
@@ -334,8 +350,9 @@ const COMMAND_LIST = [
   ['today', "Today's games and best picks"], ['match', 'Breakdown of one game, e.g. /match arsenal'],
   ['acca', '4 strongest picks as one slip'], ['superacca', 'Best pick from each league (8-10 games)'],
   ['safest', 'Most likely picks (/safest 3)'], ['rollover', 'Safest slip at 1.30-1.50 odds'],
+  ['odds2', 'About 2 odds from 1-2 games'], ['odds3', 'About 3 odds from 1-3 games'],
   ['combos', 'Win combo, scorer combo, bet builders'], ['scorers', 'Most likely goalscorers'],
-  ['value', 'Over 2.5 value bets'], ['uefa', 'Champions League picks'],
+  ['uefa', 'Champions League picks'],
   ['results', 'How our slips did'], ['track', 'How single picks did'],
   ['leagues', "Choose this chat's leagues"], ['digest', 'Morning picks on or off'], ['help', 'All commands'],
 ];

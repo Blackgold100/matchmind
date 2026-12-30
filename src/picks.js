@@ -14,7 +14,17 @@ const MARKETS = {
   'U3.5': ['Under 3.5', 'Under 3.5 goals'], BTTS: ['GG', 'Both teams score'],
   NG: ['NG', 'Not both teams score'], 'H0.5': ['Home Over 0.5', 'Home team scores'],
   'A0.5': ['Away Over 0.5', 'Away team scores'],
+  // Two results in one game: "+" = both must happen, "/" = either one is enough.
+  '1+O1.5': ['1 & Over 1.5', 'Home win and over 1.5 goals'],
+  '2+O1.5': ['2 & Over 1.5', 'Away win and over 1.5 goals'],
+  '1+O2.5': ['1 & Over 2.5', 'Home win and over 2.5 goals'],
+  '2+O2.5': ['2 & Over 2.5', 'Away win and over 2.5 goals'],
+  '12+O2.5': ['12 & Over 2.5', 'Either team wins and over 2.5 goals'],
+  '1/O2.5': ['1 or Over 2.5', 'Home win or over 2.5 goals'],
+  '2/O2.5': ['2 or Over 2.5', 'Away win or over 2.5 goals'],
+  '12/O2.5': ['12 or Over 2.5', 'Either team wins or over 2.5 goals'],
 };
+const TARGET_MARKETS = ['1', '2', 'O2.5', ...Object.keys(MARKETS).filter((m) => /[+/]/.test(m))];
 const SAFE_MARKETS = ['1X', 'X2', 'O1.5', 'H0.5', 'A0.5', 'U3.5', '1', '2'];
 
 function thresholds() {
@@ -22,17 +32,23 @@ function thresholds() {
   return { superAcca: t.super_acca ?? 0.7, safest: t.safest ?? 0.8, rollover: t.rollover ?? 0.9 };
 }
 
+// The usual price for a chance like this. Lists choose picks with this, never with real odds.
+function estPrice(p, mk) {
+  const prob = p.probs[mk] || 0;
+  return prob > 0 ? Math.round((1 + (1 / prob - 1) * BOOKIE_CUT) * 100) / 100 : 0;
+}
+
+// The price to show: the bookmaker's when the feed has it, otherwise our estimate.
 function price(p, mk) {
   if (p.odds && p.odds[mk]) return { odds: p.odds[mk], real: REAL_PRICE.has(mk) };
-  const prob = p.probs[mk] || 0;
-  return { odds: prob > 0 ? Math.round((1 + (1 / prob - 1) * BOOKIE_CUT) * 100) / 100 : 0, real: false };
+  return { odds: estPrice(p, mk), real: false };
 }
 
 function leg(p, mk) {
   const { odds, real } = price(p, mk);
   return { match_id: p.id, league: p.league, home: p.home, away: p.away, kickoff: p.kickoff,
     local_day: p.local_day, local_time: p.local_time, home_country: p.home_country, away_country: p.away_country, market: mk, label: MARKETS[mk][1],
-    short: MARKETS[mk][0], prob: p.probs[mk], odds, odds_real: real };
+    short: MARKETS[mk][0], prob: p.probs[mk], odds, odds_real: real, est: estPrice(p, mk) };
 }
 
 const localDate = (d) => new Intl.DateTimeFormat('en-CA', { timeZone: TZ }).format(d);
@@ -97,7 +113,7 @@ function safestAcca(preds, size = 5, minOdds = 1.1) {
   const cands = [];
   for (const p of preds) {
     if (p.quality < 0.4) continue;
-    const options = SAFE_MARKETS.filter((m) => p.probs[m] !== undefined && price(p, m).odds >= minOdds);
+    const options = SAFE_MARKETS.filter((m) => p.probs[m] !== undefined && estPrice(p, m) >= minOdds);
     if (!options.length) continue;
     const mk = options.reduce((a, b) => (p.probs[b] > p.probs[a] ? b : a));
     if (p.probs[mk] >= min) cands.push(leg(p, mk));
@@ -113,7 +129,7 @@ function bestSlips(perMatch, [minLegs, maxLegs], [lo, hi], name, options = 3, ma
   const slips = [];
   const walk = (start, chosen) => {
     if (chosen.length >= minLegs) {
-      const odds = chosen.reduce((x, l) => x * l.odds, 1);
+      const odds = chosen.reduce((x, l) => x * (l.est || l.odds), 1);
       if (odds >= lo && odds <= hi) slips.push({ prob: chosen.reduce((x, l) => x * l.prob, 1), legs: chosen });
     }
     if (chosen.length === maxLegs) return;
@@ -147,6 +163,16 @@ function winCombo(preds, options = 3) {
   return { slips: bestSlips(perMatch, c.legs, c.odds, 'Win combo', options), odds_range: c.odds, legs_range: c.legs };
 }
 
+// About 2 or 3 odds from as few games as possible. Mirrors target_slip() in engine/matchmind/picks.py.
+const TARGETS = { 2: { name: '2 Odds', odds: [1.9, 2.3], legs: [1, 2], min_prob: 0.5 }, 3: { name: '3 Odds', odds: [2.9, 3.6], legs: [1, 3], min_prob: 0.45 } };
+function targetSlip(preds, target, options = 3) {
+  const t = ((data.meta().combos || {}).targets || TARGETS)[target];
+  const perMatch = preds.filter((p) => p.quality >= 0.4)
+    .map((p) => TARGET_MARKETS.filter((m) => (p.probs[m] || 0) >= t.min_prob).map((m) => leg(p, m))
+      .sort((a, b) => b.prob - a.prob).slice(0, 4));
+  return { name: t.name, slips: bestSlips(perMatch, t.legs, t.odds, t.name, options), odds_range: t.odds, legs_range: t.legs };
+}
+
 // Anytime goalscorers from different games.
 function scorerCombo(preds, options = 3) {
   const c = combosConfig().scorer;
@@ -177,7 +203,7 @@ function rollover(preds, options = 3) {
   let perMatch = [];
   for (const p of preds) {
     if (p.quality < 0.4) continue;
-    const legs = ROLLOVER_MARKETS.filter((m) => (p.probs[m] || 0) >= minProb && price(p, m).odds > 1)
+    const legs = ROLLOVER_MARKETS.filter((m) => (p.probs[m] || 0) >= minProb && estPrice(p, m) > 1)
       .map((m) => leg(p, m)).sort((a, b) => b.prob - a.prob).slice(0, 3);
     if (legs.length) perMatch.push(legs);
   }
@@ -219,6 +245,11 @@ function plain(l) {
     'O3.5': '4 or more goals', 'U1.5': '1 goal or none', 'U2.5': '2 goals or fewer', 'U3.5': '3 goals or fewer',
     BTTS: 'Both teams score', NG: 'At least one team fails to score',
     'H0.5': `${h} score at least once`, 'A0.5': `${a} score at least once`,
+    '1+O1.5': `${h} to win and 2 or more goals`, '2+O1.5': `${a} to win and 2 or more goals`,
+    '1+O2.5': `${h} to win and 3 or more goals`, '2+O2.5': `${a} to win and 3 or more goals`,
+    '12+O2.5': 'Either team wins and 3 or more goals',
+    '1/O2.5': `${h} to win or 3 or more goals (either is enough)`, '2/O2.5': `${a} to win or 3 or more goals (either is enough)`,
+    '12/O2.5': 'Either team wins or 3 or more goals (loses only on 0-0 or 1-1)',
   })[l.market] || l.label;
 }
 // What to look for on a betting site.
@@ -229,6 +260,11 @@ const BOOKIE = {
   'O3.5': 'Total goals: Over 3.5', 'U1.5': 'Total goals: Under 1.5', 'U2.5': 'Total goals: Under 2.5',
   'U3.5': 'Total goals: Under 3.5', BTTS: 'Both teams to score: Yes (GG)', NG: 'Both teams to score: No (NG)',
   'H0.5': 'Home team total goals: Over 0.5', 'A0.5': 'Away team total goals: Over 0.5',
+  '1+O1.5': '1X2 & Over/Under 1.5: 1 & Over', '2+O1.5': '1X2 & Over/Under 1.5: 2 & Over',
+  '1+O2.5': '1X2 & Over/Under 2.5: 1 & Over', '2+O2.5': '1X2 & Over/Under 2.5: 2 & Over',
+  '12+O2.5': 'Double chance & Over/Under 2.5: 12 & Over',
+  '1/O2.5': '1X2 or Over/Under 2.5: 1 or Over', '2/O2.5': '1X2 or Over/Under 2.5: 2 or Over',
+  '12/O2.5': 'Double chance or Over/Under 2.5: 12 or Over',
 };
 const bookie = (l) => {
   if (String(l.market).startsWith('SC:')) return `Anytime goalscorer: ${l.player}`;
@@ -283,5 +319,5 @@ function slipData(acca) {
       lg: (leagueInfo(l.league) || {}).name || '' })) };
 }
 
-module.exports = { LUCK, slipText, slipData, plain, bookie, inTen, flag, winCombo, scorerCombo, topBuilders, topScorers, bestSlips, MARKETS, TZ, upcoming, today, findMatch, superAcca, safestAcca, rollover, accaOfDay,
+module.exports = { LUCK, slipText, slipData, plain, bookie, inTen, flag, targetSlip, estPrice, winCombo, scorerCombo, topBuilders, topScorers, bestSlips, MARKETS, TZ, upcoming, today, findMatch, superAcca, safestAcca, rollover, accaOfDay,
   valueBets, leagueInfo, defaultLeagues, validLeagues, combine, price, leg, localDate };

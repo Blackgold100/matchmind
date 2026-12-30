@@ -1,0 +1,16 @@
+<%- include('partials/head') %>
+<div class="page-head"><h1><%- icon('bolt', 'ic-lg') %> 2 & 3 Odds</h1>
+<p class="muted">Bigger odds from as few games as possible<%= day ? ' (' + day + ')' : '' %>: straight wins, over 2.5 goals, and two results in one game. Chosen only on our own chances from match data, never on bookmaker prices.</p></div>
+<% targets.forEach(function (t) { %>
+<h2 class="section"><%= t.name %></h2>
+<p class="muted">Up to <%= t.legs_range[1] %> games, the most likely slip at about <%= t.odds_range[0].toFixed(2) %>–<%= t.odds_range[1].toFixed(2) %>.<% if (t.test) { %> On past games: <b><%= t.test.won %> of <%= t.test.n %></b> landed (<%= pct(t.test.hit) %>).<% } %></p>
+<% if (!t.slips.length) { %><p class="empty">Nothing fits today. Follow more leagues or check back when more games are listed.</p><% } %>
+<% t.slips.forEach(function (s) { %><%- include('partials/acca', { acca: s }) %><% }) %>
+<% }) %>
+<div class="card"><h3>Good to know</h3><ul class="plain-list">
+<li><b>“and”</b> bets need both results. <b>“or”</b> bets win if either one happens, so they land more often and pay less.</li>
+<li>These lose far more often than the Safest Acca. Use smaller stakes.</li>
+<li>Slips are chosen on our estimated prices, so the real total can be lower or higher than the name says. If your bookmaker pays clearly less, skip the slip. Not every bookmaker offers “or” bets.</li>
+<li>Check team news before you bet: injuries and rested players aren't in the data.</li>
+</ul></div>
+<%- include('partials/foot') %>
