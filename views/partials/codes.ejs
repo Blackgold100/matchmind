@@ -1,0 +1,12 @@
+<div class="code-grid">
+<% codes.forEach(function (c) { %>
+  <div class="code-card">
+    <div class="code-top"><b><%= c.name %></b><span class="sub"><%= c.odds ? c.odds.toFixed(2) + ' odds · ' : '' %>use before <%= c.until %></span></div>
+    <div class="code-value"><%= c.code %></div>
+    <div class="code-actions">
+      <button type="button" class="btn copy-code" data-code="<%= c.code %>">Copy code</button>
+      <a class="btn ghost" href="<%= c.link %>" target="_blank" rel="noopener">Open SportyBet</a>
+    </div>
+  </div>
+<% }) %>
+</div>

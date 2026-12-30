@@ -28,7 +28,11 @@ async function init() {
       name TEXT,
       leagues TEXT NOT NULL,
       digest BOOLEAN NOT NULL DEFAULT TRUE,
-      created TIMESTAMPTZ NOT NULL DEFAULT now())`).catch((e) => { ready = null; throw e; });
+      created TIMESTAMPTZ NOT NULL DEFAULT now())`)
+      .then(() => getPool().query(`CREATE TABLE IF NOT EXISTS codes (
+      slip TEXT PRIMARY KEY, code TEXT NOT NULL, odds NUMERIC, expires TIMESTAMPTZ NOT NULL,
+      posted TIMESTAMPTZ NOT NULL DEFAULT now())`))
+      .then(() => getPool().query('CREATE TABLE IF NOT EXISTS admins (user_id BIGINT PRIMARY KEY)')).catch((e) => { ready = null; throw e; });
   }
   return ready;
 }
@@ -81,4 +85,32 @@ async function chatCount() {
   return rows[0].n;
 }
 
-module.exports = { HAS_DB, ensureChat, getLeagues, setLeagues, toggleLeague, setDigest, digestChats, chatCount };
+// SportyBet codes and the Telegram accounts allowed to post them (see src/codes.js).
+async function saveCode({ slip, code, odds, expires }) {
+  await init();
+  await getPool().query(`INSERT INTO codes (slip, code, odds, expires) VALUES ($1,$2,$3,$4)
+    ON CONFLICT (slip) DO UPDATE SET code=EXCLUDED.code, odds=EXCLUDED.odds, expires=EXCLUDED.expires, posted=now()`, [slip, code, odds, expires]);
+}
+
+async function deleteCode(slip) {
+  await init();
+  return (await getPool().query('DELETE FROM codes WHERE slip=$1 RETURNING slip', [slip])).rows.length > 0;
+}
+
+async function liveCodes() {
+  await init();
+  return (await getPool().query('SELECT slip, code, odds, expires FROM codes WHERE expires > now()')).rows;
+}
+
+async function addAdmin(userId) {
+  await init();
+  await getPool().query('INSERT INTO admins (user_id) VALUES ($1) ON CONFLICT DO NOTHING', [userId]);
+}
+
+async function isAdmin(userId) {
+  if (!HAS_DB || !userId) return false;
+  await init();
+  return (await getPool().query('SELECT 1 FROM admins WHERE user_id=$1', [userId])).rows.length > 0;
+}
+
+module.exports = { saveCode, deleteCode, liveCodes, addAdmin, isAdmin, HAS_DB, ensureChat, getLeagues, setLeagues, toggleLeague, setDigest, digestChats, chatCount };

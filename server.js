@@ -8,6 +8,7 @@ const data = require('./src/data');
 const picks = require('./src/picks');
 const telegram = require('./src/telegram');
 const { withLive } = require('./src/live');
+const codes = require('./src/codes');
 const db = require('./src/db');
 const { icon } = require('./src/icons');
 const nav = require('./src/nav');
@@ -79,7 +80,7 @@ app.use((req, res, next) => {
 });
 
 // ------------------------------------------------------------------ pages
-app.get('/', (req, res) => {
+app.get('/', async (req, res) => {
   const all = picks.upcoming(req.leagues, 10);
   const days = [...new Map(all.map((p) => [p.local_date, p.local_day])).entries()];
   const day = days.find(([d]) => d === req.query.day) ? req.query.day : (picks.today(req.leagues)[0] || {}).local_date;
@@ -100,7 +101,7 @@ app.get('/', (req, res) => {
     games: todays.length,
     valueCount: picks.valueBets(todays).length,
   };
-  res.render('fixtures', { title: 'Today', days, day: req.query.day === 'all' ? 'all' : day, groups, valueOnly: req.query.value === '1', total: preds.length, quick });
+  res.render('fixtures', { title: 'Today', days, day: req.query.day === 'all' ? 'all' : day, groups, valueOnly: req.query.value === '1', total: preds.length, quick, codes: await codes.list() });
 });
 
 app.get('/match/:id', (req, res) => {
@@ -109,7 +110,7 @@ app.get('/match/:id', (req, res) => {
   res.render('match', { title: `${p.home} v ${p.away}`, p });
 });
 
-app.get('/accas', (req, res) => {
+app.get('/accas', async (req, res) => {
   const todays = picks.today(req.leagues);
   const uefa = picks.accaOfDay(picks.upcoming(['CL'], 3), 4);
   const tiles = [
@@ -122,7 +123,7 @@ app.get('/accas', (req, res) => {
     { href: '/combos', icon: 'fire', name: 'Scorer combo', tone: 'orange', blurb: 'Anytime scorers at 2.50–6.00', acca: (picks.scorerCombo(todays).slips || [])[0] },
     { href: '/uefa', icon: 'europe', name: 'UEFA Acca', tone: 'purple', blurb: 'Champions League, 4 games', acca: uefa },
   ];
-  res.render('accas', { title: 'All slips', tiles });
+  res.render('accas', { title: 'All slips', tiles, codes: await codes.list() });
 });
 
 app.get('/super-acca', (req, res) => {
@@ -192,6 +193,8 @@ app.post('/leagues', (req, res) => {
   res.redirect('/leagues?saved=1');
 });
 
+app.get('/codes', async (req, res) => res.render('codes', { title: 'SportyBet codes', codes: await codes.list() }));
+
 app.get('/bot', (req, res) => res.render('bot', { title: 'Telegram bot' }));
 
 // ------------------------------------------------------------------ JSON (for other tools)
@@ -227,6 +230,21 @@ app.get('/admin/telegram', async (req, res) => {
   else if (checks.token) result = { info: await fetch(`https://api.telegram.org/bot${process.env.TELEGRAM_BOT_TOKEN}/getWebhookInfo`).then((r) => r.json()).catch(() => null) };
   const chats = await db.chatCount().catch(() => null);
   res.render('admin-telegram', { title: 'Bot setup', checks, result, chats, key });
+});
+
+// Post or remove a SportyBet code: /admin/codes?key=YOUR_ADMIN_KEY
+async function codesPage(req, res, key, message = null) {
+  if (!process.env.ADMIN_KEY || key !== process.env.ADMIN_KEY) return res.status(401).render('error', { title: 'Not allowed', message: 'Open this page with ?key=YOUR_ADMIN_KEY.' });
+  res.set('Cache-Control', 'no-store');
+  res.render('admin-codes', { title: 'Post a code', key, message, slips: codes.SLIPS, codes: await codes.list(), hasDb: db.HAS_DB });
+}
+app.get('/admin/codes', (req, res) => codesPage(req, res, req.query.key));
+app.post('/admin/codes', async (req, res) => {
+  const b = req.body || {};
+  if (!process.env.ADMIN_KEY || b.key !== process.env.ADMIN_KEY) return codesPage(req, res, null);
+  if (b.remove) return codesPage(req, res, b.key, (await codes.remove(b.remove)) ? { ok: true, text: 'Code removed.' } : { ok: false, text: 'That code was already gone.' });
+  const r = await codes.post(b);
+  return codesPage(req, res, b.key, r.ok ? { ok: true, text: `Posted: ${r.item.name} ${r.item.code}, shown until ${r.item.until}.` } : { ok: false, text: r.error });
 });
 
 // Morning digest: Vercel Cron calls this once a day (see vercel.json).

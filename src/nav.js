@@ -1,7 +1,7 @@
 // Site navigation: the sidebar on computers, the bottom tab bar and "More" menu on phones.
 const NAV = [
   { group: 'Picks', items: [
-    ['/', 'fixtures', 'Today'], ['/accas', 'stack', 'All slips'], ['/super-acca', 'trophy', 'Super Acca'],
+    ['/', 'fixtures', 'Today'], ['/accas', 'stack', 'All slips'], ['/codes', 'ticket', 'SportyBet codes'], ['/super-acca', 'trophy', 'Super Acca'],
     ['/safest-acca', 'shield', 'Safest Acca'], ['/rollover', 'rollover', 'Rollover'], ['/odds', 'bolt', '2 & 3 Odds'], ['/combos', 'combos', 'Combos & scorers'],
     ['/uefa', 'europe', 'UEFA Picks'],
   ] },

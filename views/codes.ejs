@@ -1,0 +1,9 @@
+<%- include('partials/head') %>
+<div class="page-head"><h1><%- icon('ticket', 'ic-lg') %> SportyBet codes</h1>
+<p class="muted">Copy a code, open SportyBet, choose Load code and paste it. Codes disappear at the first kick-off.</p></div>
+<% if (!codes.length) { %><p class="empty">No codes right now. New ones are posted before the games start.</p><% } else { %><%- include('partials/codes') %><% } %>
+<div class="card"><h3>Before you bet</h3><ul class="plain-list">
+<li>Check the games and the total odds on SportyBet first: prices move after a code is made.</li>
+<li>No slip is a sure thing. Bet only what you can afford to lose. 18+.</li>
+</ul></div>
+<%- include('partials/foot') %>

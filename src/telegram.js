@@ -5,6 +5,7 @@ const picks = require('./picks');
 const db = require('./db');
 const data = require('./data');
 const { withLive } = require('./live');
+const codes = require('./codes');
 
 const TOKEN = () => process.env.TELEGRAM_BOT_TOKEN || '';
 const CONF = { strong: '🟢', moderate: '🟡', risky: '🔴' };
@@ -114,6 +115,7 @@ const HELP = `<b>MatchMind</b> — football predictions for you and your friends
 /combos – win combo, goalscorer combo and bet builders
 /scorers – most likely goalscorers
 /uefa – Champions League picks
+/codes – SportyBet codes to copy
 
 <b>Results</b>
 /results – how our slips did
@@ -297,6 +299,41 @@ const commands = {
     await api('sendMessage', { chat_id: ctx.chatId, text: 'Tap leagues to follow or unfollow them:', reply_markup: leagueKeyboard(ctx.leagues) });
   },
 };
+// Tap-to-copy text plus a copy button for each code.
+async function sendCodes(chatId, list) {
+  const lines = ['<b>🎟 SportyBet codes</b>'];
+  for (const c of list) lines.push(`\n<b>${esc(c.name)}</b>${c.odds ? ` · ${c.odds.toFixed(2)} odds` : ''}\n<code>${c.code}</code>\nUse before ${c.until}`);
+  lines.push('\nTap a code to copy it, then choose Load code on SportyBet. Check the games and odds first.\n<i>No slip is a sure thing. Bet only what you can afford to lose. 18+</i>');
+  await send(chatId, lines.join('\n'), { reply_markup: { inline_keyboard: list.map((c) => [{ text: `📋 Copy ${c.name}`, copy_text: { text: c.code } }, { text: 'Open SportyBet', url: c.link }]) } });
+}
+commands.codes = async (ctx) => {
+  const list = await codes.list();
+  if (!list.length) return send(ctx.chatId, 'No SportyBet codes right now. New ones are posted before the games start.');
+  return sendCodes(ctx.chatId, list);
+};
+commands.code = commands.codes;
+
+// Owner only. /admin KEY (once, in a private chat) lets that Telegram account post codes.
+commands.admin = async (ctx) => {
+  if (!ctx.private) return send(ctx.chatId, 'Send this to me in a private chat, not in a group.');
+  if (ctx.args) await api('deleteMessage', { chat_id: ctx.chatId, message_id: ctx.messageId }); // don't leave the key in the chat
+  if (!process.env.ADMIN_KEY || ctx.args !== process.env.ADMIN_KEY) return send(ctx.chatId, 'That key isn\'t right. Send /admin followed by your ADMIN_KEY.');
+  if (!db.HAS_DB) return send(ctx.chatId, 'Codes need the database: Vercel → Storage → Neon, then redeploy.');
+  await db.addAdmin(ctx.userId);
+  return send(ctx.chatId, 'You can now post codes from Telegram:\n<code>/setcode BC1234 odds2</code>\n<code>/setcode BC1234 rollover 20:30 1.32</code> (first kick-off and total odds are optional)\n<code>/delcode odds2</code>\n\nSlips: ' + Object.keys(codes.SLIPS).join(', '));
+};
+commands.setcode = async (ctx) => {
+  if (!(await db.isAdmin(ctx.userId))) return send(ctx.chatId, 'Only the owner can post codes.');
+  const [code, slip, ...more] = ctx.args.split(/\s+/);
+  const time = more.find((x) => x.includes(':')), odds = more.find((x) => !x.includes(':'));
+  const r = await codes.post({ code, slip, time, odds });
+  if (!r.ok) return send(ctx.chatId, `${esc(r.error)}\n\nExample: <code>/setcode BC1234 odds2 20:30</code>`);
+  return sendCodes(ctx.chatId, [r.item]);
+};
+commands.delcode = async (ctx) => {
+  if (!(await db.isAdmin(ctx.userId))) return send(ctx.chatId, 'Only the owner can remove codes.');
+  return send(ctx.chatId, (await codes.remove(ctx.args)) ? 'Code removed.' : 'No live code for that slip. Example: /delcode odds2');
+};
 commands.form = async (ctx) => send(ctx.chatId, 'Team form is on each match: try /match with the team name.');
 commands.commands = commands.help;
 
@@ -344,7 +381,7 @@ async function handleUpdate(update) {
   }
   const chat = msg.chat;
   await db.ensureChat(chat.id, chat.type, chat.title || [chat.first_name, chat.last_name].filter(Boolean).join(' '));
-  const ctx = { chatId: chat.id, args: rest.join(' '), leagues: await db.getLeagues(chat.id) };
+  const ctx = { chatId: chat.id, args: rest.join(' '), userId: (msg.from || {}).id, private: chat.type === 'private', messageId: msg.message_id, leagues: await db.getLeagues(chat.id) };
   await fn(ctx);
 }
 
@@ -355,7 +392,7 @@ const COMMAND_LIST = [
   ['safest', 'Most likely picks (/safest 3)'], ['rollover', 'Safest slip at 1.30-1.50 odds'],
   ['odds2', 'About 2 odds from 1-2 games'], ['odds3', 'About 3 odds from 1-3 games'],
   ['combos', 'Win combo, scorer combo, bet builders'], ['scorers', 'Most likely goalscorers'],
-  ['uefa', 'Champions League picks'],
+  ['uefa', 'Champions League picks'], ['codes', 'SportyBet codes to copy'],
   ['results', 'How our slips did'], ['track', 'How single picks did'],
   ['leagues', "Choose this chat's leagues"], ['digest', 'Morning picks on or off'], ['help', 'All commands'],
 ];

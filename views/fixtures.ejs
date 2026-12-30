@@ -3,6 +3,7 @@
   <h1><%- icon('fixtures', 'ic-lg') %> Today</h1>
   <p class="muted"><%= quick.games %> game<%= quick.games === 1 ? '' : 's' %> in <a href="/leagues">your <%= myLeagues.length %> leagues</a><%= quick.valueCount ? ' · ' + quick.valueCount + ' value bet' + (quick.valueCount === 1 ? '' : 's') : '' %>. Tap any game for the full breakdown.</p>
 </div>
+<% if (codes.length) { %><h2 class="section"><%- icon('ticket') %> SportyBet codes</h2><%- include('partials/codes') %><% } %>
 <div class="quick-grid">
   <% if (quick.pickOfDay) { const b = quick.pickOfDay; %>
   <a class="quick tone-gold" href="/match/<%= encodeURIComponent(b.match_id) %>">

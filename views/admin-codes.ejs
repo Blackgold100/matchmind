@@ -1,0 +1,16 @@
+<%- include('partials/head') %>
+<div class="page-head"><h1>Post a SportyBet code</h1><p class="muted">Private page. Don't share this link: it contains your key.</p></div>
+<% if (!hasDb) { %><p class="note">Codes need the database. In Vercel: Storage → add Neon, then redeploy.</p><% } %>
+<% if (message) { %><p class="<%= message.ok ? 'won' : 'lost' %>"><%= message.text %></p><% } %>
+<div class="card"><form method="post" action="/admin/codes" class="code-form">
+  <input type="hidden" name="key" value="<%= key %>">
+  <label>SportyBet code or share link<input name="code" required autocomplete="off" autocapitalize="characters"></label>
+  <label>Slip<select name="slip"><% Object.keys(slips).forEach(function (k) { %><option value="<%= k %>"><%= slips[k] %></option><% }) %></select></label>
+  <label>Total odds on SportyBet (optional)<input name="odds" inputmode="decimal" placeholder="2.05" autocomplete="off"></label>
+  <label>First kick-off today, Lagos time (optional)<input name="time" placeholder="20:30" autocomplete="off"></label>
+  <p class="muted">Leave the time empty to use that slip's first game. Posting again for the same slip replaces the old code.</p>
+  <button class="btn">Post code</button>
+</form></div>
+<% if (codes.length) { %><h2 class="section">Live now</h2>
+<div class="card"><table class="tr"><% codes.forEach(function (c) { %><tr><td><b><%= c.name %></b></td><td><%= c.code %></td><td class="sub">until <%= c.until %></td><td><form method="post" action="/admin/codes"><input type="hidden" name="key" value="<%= key %>"><input type="hidden" name="remove" value="<%= c.slip %>"><button class="btn ghost btn-sm">Remove</button></form></td></tr><% }) %></table></div><% } %>
+<%- include('partials/foot') %>

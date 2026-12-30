@@ -258,3 +258,10 @@ body.app { display: grid; grid-template-columns: 240px 1fr; min-height: 100vh; }
 .luck { margin: 10px 0 0; font-size: 12.5px; font-weight: 700; font-style: italic; letter-spacing: .04em; color: var(--amber); text-transform: uppercase; }
 .live-leg { flex-basis: 100%; font-size: 14px; }
 .live-tag { color: var(--red); font-size: 11px; letter-spacing: .5px; margin-right: 4px; }
+.code-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 10px; margin-bottom: 18px; }
+.code-card { background: var(--panel); border: 1px dashed var(--accent); border-radius: 14px; padding: 14px 16px; }
+.code-top { display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap; align-items: baseline; }
+.code-value { font: 800 30px/1.2 ui-monospace, Consolas, monospace; letter-spacing: 3px; color: var(--accent); margin: 8px 0 12px; user-select: all; overflow-wrap: anywhere; }
+.code-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.code-form label { display: block; margin-bottom: 12px; font-weight: 600; }
+.code-form input:not([type=hidden]), .code-form select { display: block; width: 100%; max-width: 420px; margin-top: 5px; background: var(--bg); border: 1px solid var(--line); color: var(--text); border-radius: 8px; padding: 10px 12px; font: inherit; }
